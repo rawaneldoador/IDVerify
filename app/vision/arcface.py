@@ -6,8 +6,10 @@ import onnxruntime as ort
 
 
 class ArcFace:
-    def __init__(self, model_path, providers=("CPUExecutionProvider",)):
-        self.session = ort.InferenceSession(model_path, providers=list(providers))
+    def __init__(self, model_path, providers=("CPUExecutionProvider",), *, session_options=None):
+        self.session = ort.InferenceSession(
+            model_path, sess_options=session_options, providers=list(providers)
+        )
         self.input_name = self.session.get_inputs()[0].name
 
     def embed(self, aligned_bgr: np.ndarray) -> np.ndarray:
