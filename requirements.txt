@@ -2,3 +2,7 @@
 numpy
 opencv-python-headless
 onnxruntime
+fastapi>=0.167
+pydantic>=2.9
+python-multipart
+uvicorn
