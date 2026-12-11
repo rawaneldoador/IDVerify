@@ -25,8 +25,8 @@ python weights/download_weights.py
 python -m uvicorn app.main:app
 ```
 
-Open `http://127.0.0.1:8000/docs` to try the API, or send a request from
-the terminal.
+Open `http://127.0.0.1:8000/test` to upload both images and view the verification
+result. Use `/docs` for Swagger UI, or send a request from the terminal.
 
 ```bash
 curl -F 'id_image=@id.jpg;type=image/jpeg' \
