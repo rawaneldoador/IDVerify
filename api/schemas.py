@@ -1,16 +1,4 @@
-from typing import Literal
+"""Compatibility imports for existing API integrations."""
 
-from pydantic import BaseModel
-
-
-class Thresholds(BaseModel):
-    match: float
-    no_match: float
-
-
-class VerificationResponse(BaseModel):
-    decision: Literal["match", "no_match", "unable_to_verify"]
-    similarity: float | None
-    thresholds: Thresholds
-    quality: dict[str, dict[str, int | float]]
-    reasons: list[str]
+from app.schemas.verification import Thresholds as Thresholds
+from app.schemas.verification import VerificationResponse as VerificationResponse

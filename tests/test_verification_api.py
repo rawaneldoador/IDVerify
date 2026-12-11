@@ -5,7 +5,9 @@ from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from api.main import MAX_IMAGE_BYTES, app, load_verifier
+from app.api.uploads import MAX_IMAGE_BYTES
+from app.infrastructure.verification import load_verifier
+from app.main import app
 
 
 VERIFICATION_RESULT = {
@@ -21,7 +23,7 @@ class VerificationAPITest(TestCase):
     def setUp(self):
         self.verifier = Mock()
         self.verifier.verify.return_value = VERIFICATION_RESULT
-        self.loader = self.enterContext(patch("api.main.load_verifier", return_value=self.verifier))
+        self.loader = self.enterContext(patch("app.main.load_verifier", return_value=self.verifier))
         self.files = {
             "id_image": ("id.jpg", b"id image", "image/jpeg"),
             "selfie_image": ("selfie.png", b"selfie image", "image/png"),
@@ -64,7 +66,7 @@ class VerificationAPITest(TestCase):
     def test_routes_report_unavailable_when_weights_are_missing(self):
         self.loader.side_effect = load_verifier
         with TemporaryDirectory() as empty_weights:
-            with patch("api.main.WEIGHTS", Path(empty_weights)), TestClient(app) as client:
+            with patch("app.infrastructure.verification.WEIGHTS", Path(empty_weights)), TestClient(app) as client:
                 self.assertEqual(client.get("/health").status_code, 503)
                 self.assertEqual(client.post("/verify", files=self.files).status_code, 503)
 

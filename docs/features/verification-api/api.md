@@ -22,7 +22,7 @@ Run these commands from the repository root.
 ```bash
 python -m pip install -r requirements.txt
 python weights/download_weights.py
-python -m uvicorn api.main:app
+python -m uvicorn app.main:app
 ```
 
 Open `http://127.0.0.1:8000/docs` to try the API, or send a request from
