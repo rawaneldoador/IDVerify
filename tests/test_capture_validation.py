@@ -6,7 +6,7 @@ import numpy as np
 
 from app.services.verification import IDVerifier
 from app.vision.capture import decode_capture
-from app.vision.card import card_detail_ratio, find_card
+from app.vision.card import card_detail_ratio, cropped_card_text_rows, find_card
 from app.vision.contracts import Face, FaceDetector, FaceRecognizer
 
 
@@ -17,6 +17,34 @@ def encode(picture, extension=".png"):
 
 
 class CaptureValidationTest(TestCase):
+    def test_tightly_cropped_card_uses_print_rows_and_the_portrait(self):
+        card = np.full((410, 660, 3), 220, dtype=np.uint8)
+        face = Face(
+            np.array([65, 106, 170, 280]), 0.95,
+            np.array([[89, 166], [144, 166], [117, 202], [94, 238], [140, 238]]),
+        )
+        portrait = card[106:280, 65:170]
+        portrait[:] = 128
+        portrait[::9] = 62
+        for y, line in zip((86, 154, 237, 315), ("IDENTITY CARD", "PUBLIC SAMPLE", "ID 48210", "SAMPLE DETAILS")):
+            cv2.putText(card, line, (319, y), cv2.FONT_HERSHEY_SIMPLEX, 0.95, (30, 30, 30), 2, cv2.LINE_AA)
+        self.assertIsNone(find_card(card))
+        self.assertGreaterEqual(cropped_card_text_rows(card, face.bbox), 3)
+        detector = Mock(spec=FaceDetector)
+        detector.detect.return_value = [face]
+        verifier = IDVerifier(detector, Mock(spec=FaceRecognizer))
+        result = verifier.check_capture(encode(cv2.rotate(card, cv2.ROTATE_90_CLOCKWISE)), "id")
+        self.assertTrue(result["valid"], result)
+
+        card[:, 300:] = 220
+        self.assertFalse(verifier.check_capture(encode(card), "id")["valid"])
+
+    def test_text_beside_large_selfie_does_not_make_it_a_card(self):
+        image = np.full((410, 660, 3), 220, dtype=np.uint8)
+        for y in (86, 154, 237, 315):
+            cv2.putText(image, "PRINTED TEXT", (368, y), cv2.FONT_HERSHEY_SIMPLEX, 0.8, (30, 30, 30), 2)
+        self.assertEqual(cropped_card_text_rows(image, np.array([45, 26, 345, 380])), 0)
+
     def test_visible_card_is_rectified_and_plain_rectangle_has_no_details(self):
         image = np.full((600, 900, 3), 26, dtype=np.uint8)
         points = np.array([[110, 110], [795, 124], [778, 525], [125, 490]])

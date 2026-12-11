@@ -2,15 +2,19 @@
 
 ## Capture requirements
 
-Provide a clear selfie and a photo of the portrait side of one card with
-all four edges visible. Both files must be single-frame JPEG or PNG
+Provide a clear selfie and a photo of the portrait side of one card.
+Keep all four edges visible when taking a new photo. A tight card crop
+can also pass if the portrait and separated rows of printed details are
+clear. Both files must be single-frame JPEG or PNG
 images, at least 96 pixels on each side, at most 8192 pixels on any edge,
 and at most 24 megapixels. HTTP uploads also have a 10 MiB limit per file.
 
-The ID path finds a card-shaped outline and rectifies its perspective.
-It checks the card's size, visible details outside the portrait, portrait
-resolution, and face quality. If orientation is ambiguous and detection
-fails, the verifier also tries the rectified card upside down.
+The ID path looks for a card-shaped outline and rectifies its perspective.
+If the frame is already cropped, it checks card-like proportions, the
+position and size of the portrait, and rows of printed details. It checks
+the card's size, details outside the portrait, portrait resolution, and
+face quality. When the detected landmarks lack an upright layout, the
+verifier tries the other landscape orientation.
 
 The selfie requires one visible face with enough size, detail, and
 frontal pose. The verifier checks face position, tilt, lighting, focus,
