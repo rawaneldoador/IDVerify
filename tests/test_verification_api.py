@@ -35,6 +35,17 @@ class VerificationAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_web_interface_serves_the_upload_form_and_assets(self):
+        with TestClient(app) as client:
+            page = client.get("/test")
+            self.assertEqual(page.status_code, 200)
+            self.assertIn('action="/verify"', page.text)
+            self.assertIn('name="id_image"', page.text)
+            self.assertIn('name="selfie_image"', page.text)
+            for asset in ("test.js", "test.css"):
+                self.assertEqual(client.get(f"/test-assets/{asset}").status_code, 200)
+            self.assertNotIn("/test", client.get("/openapi.json").json()["paths"])
+
     def test_verify_passes_both_images_to_the_model(self):
         with TestClient(app) as client:
             response = client.post("/verify", files=self.files)
