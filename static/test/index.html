@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>تجربة التحقق | IDVerify</title>
   <link rel="stylesheet" href="/test-assets/test.css">
-  <script src="/test-assets/test.js" defer></script>
+  <script type="module" src="/test-assets/test.js"></script>
 </head>
 <body>
   <main>
@@ -15,17 +15,21 @@
     </header>
     <section aria-labelledby="heading">
       <h1 id="heading">تجربة التحقق من الوجه</h1>
-      <p>ارفع صورة البطاقة وصورة سيلفي للمقارنة.</p>
+      <p>اختار صورة البطاقة والسيلفي من جهازك أو التقطهم بالكاميرا.</p>
       <form id="verification-form" action="/verify" method="post" enctype="multipart/form-data">
         <div class="uploads">
-          <label>صورة البطاقة
-            <input type="file" name="id_image" accept="image/jpeg,image/png" required>
-            <img alt="معاينة صورة البطاقة" hidden>
-          </label>
-          <label>صورة السيلفي
-            <input type="file" name="selfie_image" accept="image/jpeg,image/png" required>
-            <img alt="معاينة صورة السيلفي" hidden>
-          </label>
+          <div class="upload">
+            <label for="id_image">صورة البطاقة</label>
+            <input id="id_image" type="file" name="id_image" accept="image/jpeg,image/png" required>
+            <button class="secondary" type="button" data-camera="id_image" data-facing="environment" aria-haspopup="dialog">صوّر البطاقة</button>
+            <img id="id_image-preview" alt="معاينة صورة البطاقة" hidden>
+          </div>
+          <div class="upload">
+            <label for="selfie_image">صورة السيلفي</label>
+            <input id="selfie_image" type="file" name="selfie_image" accept="image/jpeg,image/png" required>
+            <button class="secondary" type="button" data-camera="selfie_image" data-facing="user" aria-haspopup="dialog">التقط سيلفي</button>
+            <img id="selfie_image-preview" alt="معاينة صورة السيلفي" hidden>
+          </div>
         </div>
         <div class="actions">
           <button type="submit">قارن الصورتين</button>
@@ -43,5 +47,14 @@
       </section>
     </section>
   </main>
+  <dialog id="camera" aria-labelledby="camera-title">
+    <h2 id="camera-title"></h2>
+    <video autoplay playsinline muted></video>
+    <p id="camera-status" role="status"></p>
+    <div class="actions">
+      <button type="button" id="take-photo" disabled>التقط الصورة</button>
+      <form method="dialog"><button class="secondary">إلغاء</button></form>
+    </div>
+  </dialog>
 </body>
 </html>
