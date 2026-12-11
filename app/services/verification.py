@@ -8,8 +8,8 @@ import cv2
 import numpy as np
 
 from app.vision.alignment import align_face
-from app.vision.capture import capture_metrics, decode_capture
-from app.vision.card import card_detail_ratio, find_card
+from app.vision.capture import capture_metrics, decode_capture, has_upright_landmarks
+from app.vision.card import card_detail_ratio, cropped_card_candidate, cropped_card_text_rows, find_card
 from app.vision.contracts import FaceDetector, FaceRecognizer
 from app.vision.quality import DEFAULT_LIMITS, assess_face
 from app.vision.tiling import find_close_faces, find_small_face, refine_detected_face
@@ -64,21 +64,32 @@ class IDVerifier:
         height, width = image.shape[:2]
         metrics = {"image_width": width, "image_height": height}
         reasons = []
+        cropped_card = False
         if self.require_card and kind == "id":
             card = find_card(image)
             if card is None:
-                return None, metrics, ["id_card_not_found"]
-            metrics.update(card_coverage=card.coverage, card_width=card.width)
-            if card.coverage < 0.20 or card.width < 400:
-                reasons.append("id_card_too_small")
-            image = card.rectify(image)
+                candidate = cropped_card_candidate(image)
+                if candidate is None:
+                    return None, metrics, ["id_card_not_found"]
+                cropped_card = True
+                image = candidate
+                metrics["card_width"] = image.shape[1]
+                if image.shape[1] < 400:
+                    reasons.append("id_card_too_small")
+            else:
+                metrics.update(card_coverage=card.coverage, card_width=card.width)
+                if card.coverage < 0.20 or card.width < 400:
+                    reasons.append("id_card_too_small")
+                image = card.rectify(image)
 
         faces = self.det.detect(image)
-        if not faces and self.require_card and kind == "id":
-            # The outline identifies landscape orientation, but not which end is up.
+        if self.require_card and kind == "id" and not any(map(has_upright_landmarks, faces)):
+            # Landscape framing leaves two possible orientations. An upside-down
+            # detection can still have a bounding box but inconsistent landmarks.
             rotated = cv2.rotate(image, cv2.ROTATE_180)
-            faces = self.det.detect(rotated)
-            if faces:
+            rotated_faces = self.det.detect(rotated)
+            if rotated_faces and (not faces or any(map(has_upright_landmarks, rotated_faces))):
+                faces = rotated_faces
                 image = rotated
         primary_detection = bool(faces)
         if not faces:
@@ -88,6 +99,8 @@ class IDVerifier:
             if face is not None:
                 faces = [face]
         if not faces:
+            if cropped_card:
+                return None, metrics, ["id_card_not_found"]
             return None, metrics, reasons + [f"{kind}_no_face"]
         if kind == "selfie" and len(faces) > 1:
             return None, metrics, ["selfie_multiple_faces"]
@@ -101,6 +114,11 @@ class IDVerifier:
         minimum_confidence = (self.limits or {}).get("min_det_score", DEFAULT_LIMITS["min_det_score"])
         if kind == "id" and primary_detection and face.score < minimum_confidence:
             face = refine_detected_face(self.det, image, face)
+        if cropped_card:
+            print_rows = cropped_card_text_rows(image, face.bbox)
+            metrics["card_text_rows"] = print_rows
+            if print_rows < 3:
+                return None, metrics, ["id_card_not_found"]
 
         quality = assess_face(image, face, self.limits)
         metrics.update(quality["metrics"])
@@ -128,6 +146,8 @@ class IDVerifier:
                     area_ratio = face.area / (card.coverage * image.shape[0] * image.shape[1])
                     if area_ratio < 0.19 and cv2.pointPolygonTest(card.corners, center, False) >= 0:
                         reasons.append("selfie_document_detected")
+                if "selfie_document_detected" not in reasons and cropped_card_text_rows(image, face.bbox) >= 3:
+                    reasons.append("selfie_document_detected")
                 if metrics["highlight_fraction"] > 0.22:
                     reasons.append("selfie_face_glare")
 

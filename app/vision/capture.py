@@ -45,3 +45,17 @@ def capture_metrics(image: np.ndarray, face: Face) -> dict[str, int | float]:
         "face_fraction": float((x2 - x1) / min(height, width)),
         "face_border_margin": float(min(x1, y1, width - x2, height - y2) / min(width, height)),
     }
+
+
+def has_upright_landmarks(face: Face) -> bool:
+    """Check that the landmark layout is consistent with an upright portrait."""
+    left_eye, right_eye, nose, left_mouth, right_mouth = face.landmarks
+    eye_y = (left_eye[1] + right_eye[1]) / 2
+    mouth_y = (left_mouth[1] + right_mouth[1]) / 2
+    face_width = face.bbox[2] - face.bbox[0]
+    face_height = face.bbox[3] - face.bbox[1]
+    return bool(
+        right_eye[0] - left_eye[0] >= 0.16 * face_width
+        and mouth_y - eye_y >= 0.12 * face_height
+        and eye_y <= nose[1] <= mouth_y
+    )
