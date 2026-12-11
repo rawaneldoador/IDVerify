@@ -1,0 +1,49 @@
+# Capture validation and local audit
+
+## Capture requirements
+
+Provide a clear selfie and a photo of the portrait side of one card with
+all four edges visible. Both files must be single-frame JPEG or PNG
+images, at least 96 pixels on each side, at most 8192 pixels on any edge,
+and at most 24 megapixels. HTTP uploads also have a 10 MiB limit per file.
+
+The ID path finds a card-shaped outline and rectifies its perspective.
+It checks the card's size, visible details outside the portrait, portrait
+resolution, and face quality. If orientation is ambiguous and detection
+fails, the verifier also tries the rectified card upside down.
+
+The selfie requires one visible face with enough size, detail, and
+frontal pose. The verifier checks face position, tilt, lighting, focus,
+and signs of glare. A card-shaped image containing a small portrait
+is rejected in the selfie slot. The test page shows a retake instruction
+next to the field that failed. [NIST face image quality](https://pages.nist.gov/frvt/html/frvt_quality.html)
+
+The checks are capture heuristics. A pass indicates the images satisfy
+the capture checks and can be compared. Document authenticity, liveness,
+and security-feature verification need separate checks.
+
+## Local review
+
+Set `IDVERIFY_AUDIT_DIR` to a directory outside the checkout and restart
+the server to enable review records.
+
+```bash
+IDVERIFY_AUDIT_DIR="$HOME/.local/state/idverify/verification-audit" \
+  python -m uvicorn app.main:app --host 127.0.0.1 --port 8011
+python scripts/review_verification_audit.py "$HOME/.local/state/idverify/verification-audit"
+```
+
+Use the `audit_id` in the comparison response to open its case directory.
+`result.json` contains the model names, decision, similarity, thresholds,
+quality measurements, retake reasons, and verification time before
+writing the record. `id_face.png` and `selfie_face.png` contain the
+112×112 aligned crops when available, including crops from attempts
+that failed quality checks. Capture checks and uploads rejected before
+processing do not write audit records.
+
+The audit keeps only processed crops and diagnostics. The original
+uploads, card text, filenames, and embeddings are not written. The
+application writes private case directories and does not serve them
+over HTTP. Records remain until you remove them. The summary command
+counts decisions and rejection reasons and reports p50/p95 processing
+time. Measuring accuracy still requires labeled ID and selfie pairs.
