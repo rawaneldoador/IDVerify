@@ -8,9 +8,34 @@ import cv2
 import numpy as np
 
 from app.infrastructure.verification_audit import LocalVerificationAudit
+from scripts.review_verification_audit import summarize
 
 
 class VerificationAuditTest(TestCase):
+    def test_capture_checks_store_metrics_separately_from_comparisons(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            store = LocalVerificationAudit(directory, "detector", "recognizer")
+            result = {"valid": False, "quality": {}, "reasons": ["id_card_not_found"]}
+
+            audit_id = store.write_capture("id", result, 14.2)
+            self.assertIsNotNone(audit_id)
+            case = directory / audit_id
+            metadata = json.loads((case / "result.json").read_text())
+            self.assertEqual(metadata["event"], "capture_check")
+            self.assertEqual(metadata["capture_kind"], "id")
+            self.assertEqual(metadata["processing_ms"], 14.2)
+            self.assertEqual(metadata["result"], result)
+            self.assertEqual(list(case.iterdir()), [case / "result.json"])
+
+            store.write({"decision": "unable_to_verify", "reasons": []}, None, None, 40.0)
+            summary = summarize(directory)
+            self.assertEqual(summary["cases"], 1)
+            self.assertEqual(summary["capture_checks"], 1)
+            self.assertEqual(summary["capture_outcomes"], {"id_invalid": 1})
+            self.assertEqual(summary["capture_reasons"], {"id_card_not_found": 1})
+            self.assertEqual(summary["unreadable_records"], 0)
+
     def test_records_only_processed_crops_and_diagnostics(self):
         with TemporaryDirectory() as temporary:
             directory = Path(temporary)

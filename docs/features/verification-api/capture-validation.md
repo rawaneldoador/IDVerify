@@ -37,17 +37,20 @@ IDVERIFY_AUDIT_DIR="$HOME/.local/state/idverify/verification-audit" \
 python scripts/review_verification_audit.py "$HOME/.local/state/idverify/verification-audit"
 ```
 
-Use the `audit_id` in the comparison response to open its case directory.
-`result.json` contains the model names, decision, similarity, thresholds,
-quality measurements, retake reasons, and verification time before
-writing the record. `id_face.png` and `selfie_face.png` contain the
-112×112 aligned crops when available, including crops from attempts
-that failed quality checks. Capture checks and uploads rejected before
-processing do not write audit records.
+Use the `audit_id` shown beside a photo or a comparison result to open
+its case directory. A capture check writes `result.json` with the
+capture role, validity, quality measurements, retake reasons, and
+processing time. A comparison writes the model names, decision,
+similarity, thresholds, quality measurements, and verification time.
+`id_face.png` and `selfie_face.png` store the 112×112 aligned crops
+when available from a comparison. A capture check writes metadata only.
+Uploads stopped by file validation before any processing are outside
+this audit.
 
 The audit keeps only processed crops and diagnostics. The original
 uploads, card text, filenames, and embeddings are not written. The
 application writes private case directories and does not serve them
 over HTTP. Records remain until you remove them. The summary command
-counts decisions and rejection reasons and reports p50/p95 processing
-time. Measuring accuracy still requires labeled ID and selfie pairs.
+counts decisions and rejection reasons and reports p50/p95 times
+separately for capture checks and comparisons. Measuring accuracy
+still requires labeled ID and selfie pairs.

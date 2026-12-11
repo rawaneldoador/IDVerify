@@ -21,3 +21,4 @@ class CaptureCheckResponse(BaseModel):
     valid: bool
     quality: dict[str, int | float]
     reasons: list[str]
+    audit_id: str | None = None

@@ -23,6 +23,8 @@ CaptureKind = Literal["id", "selfie"]
 
 
 class VerificationAudit(Protocol):
+    def write_capture(self, kind: CaptureKind, result: dict, elapsed_ms: float) -> str | None: ...
+
     def write(
         self,
         result: dict,
@@ -53,8 +55,14 @@ class IDVerifier:
         self.audit = audit
 
     def check_capture(self, data: bytes, kind: CaptureKind) -> dict:
+        started = perf_counter()
         aligned, metrics, reasons = self._prepare(data, kind)
-        return {"valid": aligned is not None and not reasons, "quality": metrics, "reasons": reasons}
+        result = {"valid": aligned is not None and not reasons, "quality": metrics, "reasons": reasons}
+        if self.audit is not None:
+            audit_id = self.audit.write_capture(kind, result, (perf_counter() - started) * 1000)
+            if audit_id:
+                result["audit_id"] = audit_id
+        return result
 
     def _prepare(self, data: bytes, kind: CaptureKind):
         image, error = decode_capture(data)
