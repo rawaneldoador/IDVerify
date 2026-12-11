@@ -59,11 +59,20 @@ class CaptureValidationTest(TestCase):
     def test_non_card_is_rejected_before_face_detection(self):
         detector = Mock(spec=FaceDetector)
         recognizer = Mock(spec=FaceRecognizer)
-        verifier = IDVerifier(detector, recognizer)
+        audit = Mock()
+        audit.write_capture.return_value = "capture-demo"
+        verifier = IDVerifier(detector, recognizer, audit=audit)
         image = np.full((350, 480, 3), 100, dtype=np.uint8)
         result = verifier.check_capture(encode(image), "id")
         self.assertFalse(result["valid"])
         self.assertEqual(result["reasons"], ["id_card_not_found"])
+        self.assertEqual(result["audit_id"], "capture-demo")
+        audit.write_capture.assert_called_once()
+        kind, logged_result, elapsed = audit.write_capture.call_args.args
+        self.assertEqual(kind, "id")
+        self.assertFalse(logged_result["valid"])
+        self.assertGreaterEqual(elapsed, 0)
+        audit.write.assert_not_called()
         detector.detect.assert_not_called()
 
     def test_card_in_selfie_slot_is_rejected_without_embedding(self):
