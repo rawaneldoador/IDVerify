@@ -12,9 +12,8 @@ sys.path.insert(0, str(ROOT)); sys.path.insert(0, str(ROOT / "evaluation"))
 import cv2
 import numpy as np
 from evaluate import read_pair_specs, DATA_HOME, REPORTS
-from idverify.detection.scrfd import SCRFD
-from idverify.alignment.align import align_face
-from idverify.recognition.arcface import ArcFace
+from app.infrastructure.verification import WEIGHTS, load_models
+from app.vision.alignment import align_face
 
 
 def face_emb(det, rec, img):
@@ -45,8 +44,7 @@ if __name__ == "__main__":
     ap.add_argument("--lfw_home", default=str(DATA_HOME / "lfw_home"))
     a = ap.parse_args()
 
-    det = SCRFD(str(ROOT / "weights" / "det_10g.onnx"))
-    rec = ArcFace(str(ROOT / "weights" / "w600k_r50.onnx"))
+    det, rec = load_models(WEIGHTS)
     specs, labels = read_pair_specs(a.lfw_home)
     genuine = [s for s, l in zip(specs, labels) if l == 1]
     rng = np.random.default_rng(0)
