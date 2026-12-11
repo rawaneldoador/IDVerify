@@ -10,8 +10,9 @@ metrics, and reasons.
 
 `POST /capture-check/id` and `POST /capture-check/selfie` each accept a single
 multipart file named `image`. They return `valid`, `quality`, and `reasons`
-after image validation, without calculating an embedding or creating an
-audit record. The test page calls these routes as soon as a file is
+after image validation without calculating an embedding. With local
+auditing enabled, they also return the `audit_id` for a metadata-only
+record. The test page calls these routes as soon as a file is
 chosen and enables the comparison when both pass. `/verify` repeats
 validation so direct API callers follow the same rules.
 

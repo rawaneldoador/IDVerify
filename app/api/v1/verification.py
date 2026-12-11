@@ -11,7 +11,7 @@ from app.services.verification import CaptureKind
 router = APIRouter()
 
 
-@router.post("/capture-check/{kind}")
+@router.post("/capture-check/{kind}", response_model_exclude_unset=True)
 def check_capture(
     request: Request,
     kind: CaptureKind,

@@ -6,10 +6,20 @@ from pathlib import Path
 from statistics import median, quantiles
 
 
+def latency_stats(timings: list[float]) -> tuple[float | None, float | None]:
+    if not timings:
+        return None, None
+    p95 = quantiles(timings, n=20, method="inclusive")[18] if len(timings) > 1 else timings[0]
+    return round(median(timings), 2), round(p95, 2)
+
+
 def summarize(directory: Path) -> dict:
     decisions = Counter()
     reasons = Counter()
     timings = []
+    capture_outcomes = Counter()
+    capture_reasons = Counter()
+    capture_timings = []
     both_crops = 0
     skipped = 0
     for path in sorted(directory.glob("*/result.json")):
@@ -18,6 +28,15 @@ def summarize(directory: Path) -> dict:
         try:
             record = json.loads(path.read_text())
             result = record["result"]
+            if record.get("event") == "capture_check":
+                kind = record["capture_kind"]
+                outcome = "valid" if result["valid"] else "invalid"
+                duration = float(record["processing_ms"])
+                case_reasons = set(result["reasons"])
+                capture_outcomes[f"{kind}_{outcome}"] += 1
+                capture_timings.append(duration)
+                capture_reasons.update(case_reasons)
+                continue
             decision = result["decision"]
             duration = float(record["verification_ms"])
             case_reasons = set(result["reasons"])
@@ -29,15 +48,21 @@ def summarize(directory: Path) -> dict:
         reasons.update(case_reasons)
         timings.append(duration)
         both_crops += has_both_crops
+    verify_p50, verify_p95 = latency_stats(timings)
+    capture_p50, capture_p95 = latency_stats(capture_timings)
     return {
         "cases": len(timings),
         "unreadable_records": skipped,
         "decisions": dict(decisions),
         "capture_and_comparison_reasons": dict(reasons),
         "cases_with_both_crops": both_crops,
-        "verification_ms_p50": round(median(timings), 2) if timings else None,
-        "verification_ms_p95": round(quantiles(timings, n=20, method="inclusive")[18], 2)
-        if len(timings) > 1 else (timings[0] if timings else None),
+        "verification_ms_p50": verify_p50,
+        "verification_ms_p95": verify_p95,
+        "capture_checks": len(capture_timings),
+        "capture_outcomes": dict(capture_outcomes),
+        "capture_reasons": dict(capture_reasons),
+        "capture_ms_p50": capture_p50,
+        "capture_ms_p95": capture_p95,
     }
 
 

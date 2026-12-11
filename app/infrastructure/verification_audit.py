@@ -19,11 +19,18 @@ def _write_private(path: Path, data: bytes) -> None:
 
 
 class LocalVerificationAudit:
-    """Write one private, complete record per processed verification."""
+    """Write private capture-check and verification records."""
 
     def __init__(self, directory: Path, detector: str, recognizer: str):
         self.directory = directory
         self.models = {"detector": detector, "recognizer": recognizer}
+
+    def write_capture(self, kind: str, result: dict, elapsed_ms: float) -> str | None:
+        return self._write_record(
+            result,
+            (),
+            {"event": "capture_check", "capture_kind": kind, "processing_ms": round(elapsed_ms, 2)},
+        )
 
     def write(
         self,
@@ -32,13 +39,25 @@ class LocalVerificationAudit:
         selfie_face: np.ndarray | None,
         elapsed_ms: float,
     ) -> str | None:
+        return self._write_record(
+            result,
+            (("id", id_face), ("selfie", selfie_face)),
+            {"event": "verification", "verification_ms": round(elapsed_ms, 2)},
+        )
+
+    def _write_record(
+        self,
+        result: dict,
+        face_images: tuple[tuple[str, np.ndarray | None], ...],
+        details: dict[str, str | float],
+    ) -> str | None:
         audit_id = uuid4().hex
         try:
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             with TemporaryDirectory(prefix=".pending-", dir=self.directory) as temp:
                 pending = Path(temp)
                 crops = {}
-                for kind, face in (("id", id_face), ("selfie", selfie_face)):
+                for kind, face in face_images:
                     if face is None:
                         continue
                     encoded, png = cv2.imencode(".png", face)
@@ -52,7 +71,7 @@ class LocalVerificationAudit:
                     "audit_id": audit_id,
                     "created_at": datetime.now(timezone.utc).isoformat(),
                     "models": self.models,
-                    "verification_ms": round(elapsed_ms, 2),
+                    **details,
                     "crops": crops,
                     "result": result,
                 }

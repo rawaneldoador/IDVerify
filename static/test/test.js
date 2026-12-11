@@ -45,10 +45,19 @@ function refreshButton() {
   button.disabled = comparing || !inputs.every((input) => photos.get(input.name)?.valid);
 }
 
-function showCheck(input, state, text) {
+function showCheck(input, state, text, auditId = null) {
   const check = document.getElementById(`${input.name}-check`);
   check.dataset.state = state;
   check.textContent = text;
+  if (auditId) {
+    const reference = document.createElement("small");
+    reference.className = "capture-audit";
+    reference.append("رقم الفحص: ");
+    const id = document.createElement("bdi");
+    id.textContent = auditId;
+    reference.append(id);
+    check.append(reference);
+  }
   input.setAttribute("aria-invalid", String(state === "invalid"));
 }
 
@@ -80,7 +89,7 @@ async function validatePhoto(input, photo) {
     if (photos.get(input.name) !== photo) return;
     photo.valid = body.valid;
     showCheck(input, body.valid ? "valid" : "invalid", body.valid
-      ? "الصورة مناسبة للمقارنة." : explain(body.reasons, kind) || "جرّب صورة أوضح.");
+      ? "الصورة مناسبة للمقارنة." : explain(body.reasons, kind) || "جرّب صورة أوضح.", body.audit_id);
   } catch (error) {
     if (error.name !== "AbortError" && photos.get(input.name) === photo) {
       showCheck(input, "invalid", "الاتصال بخدمة الفحص فشل. اختار الصورة تاني.");
