@@ -8,12 +8,24 @@
 response includes the model's decision, similarity, thresholds, quality
 metrics, and reasons.
 
+`POST /capture-check/id` and `POST /capture-check/selfie` each accept a single
+multipart file named `image`. They return `valid`, `quality`, and `reasons`
+after image validation, without calculating an embedding or creating an
+audit record. The test page calls these routes as soon as a file is
+chosen and enables the comparison when both pass. `/verify` repeats
+validation so direct API callers follow the same rules.
+
 A completed comparison returns HTTP 200 for all three model decisions
 (`match`, `no_match`, and `unable_to_verify`). A missing required field
 returns 422, an empty upload returns 400, an oversized upload returns 413,
 and an unsupported media type returns 415. Both endpoints return 503 when
 the model weights are missing. Restart the service after installing the
 weights so it can load the models.
+
+If a capture fails the quality checks, `POST /verify` returns
+`unable_to_verify`, a null similarity, and reasons prefixed with the
+input name (`id_` or `selfie_`). When audit storage is enabled and a
+record is saved successfully, the response includes `audit_id`.
 
 ## Run locally
 
@@ -66,3 +78,6 @@ python evaluation/evaluate.py --help
 
 See the [quality and performance measurements](quality-and-performance.md)
 for the full-verifier benchmark and the CPU thread setting.
+
+See [capture validation and local audit](capture-validation.md) for the
+document checks, retake guidance, and report commands.

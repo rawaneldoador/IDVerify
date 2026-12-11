@@ -50,9 +50,9 @@ dependencies and model weights.
 
 ```bash
 python evaluation/prepare_att_benchmark.py /path/to/att_faces.zip /tmp/idverify-att
-python evaluation/benchmark_verification.py /tmp/idverify-att/portrait.csv --workers 4
-python evaluation/benchmark_verification.py /tmp/idverify-att/close.csv --workers 4
-python evaluation/benchmark_verification.py /tmp/idverify-att/small.csv --workers 4
+python evaluation/benchmark_verification.py /tmp/idverify-att/portrait.csv --workers 4 --face-only
+python evaluation/benchmark_verification.py /tmp/idverify-att/close.csv --workers 4 --face-only
+python evaluation/benchmark_verification.py /tmp/idverify-att/small.csv --workers 4 --face-only
 ```
 
 Each manifest has 32 genuine and 32 impostor pairs from subjects 9–40.
@@ -62,6 +62,10 @@ case uses the portraits directly. The small-face variant places a
 115×140 portrait inside a 3840×2400 ID frame and uses a framed selfie.
 Production thresholds require a separate evaluation on representative
 ID and selfie pairs.
+
+Use the default benchmark mode for real card and selfie pairs. The
+`--face-only` option exercises face processing independently of the
+document and selfie capture checks.
 
 ## Local CPU results
 
