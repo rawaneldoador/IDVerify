@@ -42,7 +42,9 @@ class VerificationAPITest(TestCase):
             self.assertIn('action="/verify"', page.text)
             self.assertIn('name="id_image"', page.text)
             self.assertIn('name="selfie_image"', page.text)
-            for asset in ("test.js", "test.css"):
+            self.assertIn('data-camera="id_image"', page.text)
+            self.assertIn('data-camera="selfie_image"', page.text)
+            for asset in ("test.js", "test.css", "camera.js"):
                 self.assertEqual(client.get(f"/test-assets/{asset}").status_code, 200)
             self.assertNotIn("/test", client.get("/openapi.json").json()["paths"])
 
