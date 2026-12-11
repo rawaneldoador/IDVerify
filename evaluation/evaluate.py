@@ -21,9 +21,8 @@ matplotlib.use("Agg")
 import matplotlib.pyplot as plt
 from sklearn.metrics import roc_curve, roc_auc_score
 
-from idverify.detection.scrfd import SCRFD
-from idverify.alignment.align import align_face
-from idverify.recognition.arcface import ArcFace
+from app.infrastructure.verification import WEIGHTS, load_models
+from app.vision.alignment import align_face
 
 REPORTS = ROOT / "evaluation" / "reports"
 
@@ -188,7 +187,6 @@ if __name__ == "__main__":
     ap.add_argument("--n_pairs", type=int, default=1000, help="0 = all 6000 pairs")
     a = ap.parse_args()
     REPORTS.mkdir(parents=True, exist_ok=True)
-    det = SCRFD(str(ROOT / "weights" / "det_10g.onnx"), input_size=(320, 320))
-    rec = ArcFace(str(ROOT / "weights" / "w600k_r50.onnx"))
+    det, rec = load_models(WEIGHTS, input_size=(320, 320))
     pairs, labels = load_lfw(a.n_pairs)
     run(pairs, labels, det, rec)

@@ -1,6 +1,6 @@
 from fastapi import HTTPException, Request, status
 
-from idverify.pipeline import IDVerifier
+from app.services.verification import IDVerifier
 
 
 def require_verifier(request: Request) -> IDVerifier:

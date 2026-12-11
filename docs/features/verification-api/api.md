@@ -40,3 +40,20 @@ curl -F 'id_image=@id.jpg;type=image/jpeg' \
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
 ```
+
+## Run the local tools
+
+`scripts/demo.py` uses the same verifier as the HTTP API.
+
+```bash
+python scripts/demo.py id.jpg selfie.png
+```
+
+Install Matplotlib and scikit-learn alongside the project dependencies
+for the LFW evaluation tools. The full benchmark also needs the LFW
+dataset. Run the script with `--help` to see its dataset and sampling options.
+
+```bash
+python -m pip install -r requirements.txt matplotlib scikit-learn
+python evaluation/evaluate.py --help
+```

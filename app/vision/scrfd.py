@@ -1,16 +1,10 @@
 
 """SCRFD face detector (det_10g.onnx) - custom preprocess / decode / NMS."""
-from dataclasses import dataclass
 import cv2
 import numpy as np
 import onnxruntime as ort
 
-
-@dataclass
-class Face:
-    bbox: np.ndarray       # [x1, y1, x2, y2]
-    score: float
-    landmarks: np.ndarray  # (5, 2): left eye, right eye, nose, left mouth, right mouth
+from app.vision.contracts import Face
 
 
 class SCRFD:
@@ -60,7 +54,7 @@ class SCRFD:
                                      (127.5, 127.5, 127.5), swapRB=True)
         return blob, scale
 
-    def detect(self, img_bgr, max_faces=0):
+    def detect(self, img_bgr: np.ndarray, max_faces: int = 0) -> list[Face]:
         blob, scale = self._preprocess(img_bgr)
         outs = self.session.run(None, {self.input_name: blob})
         n = len(self.STRIDES)
