@@ -70,6 +70,53 @@ def find_card(image: np.ndarray) -> CardOutline | None:
     return None
 
 
+def cropped_card_candidate(image: np.ndarray) -> np.ndarray | None:
+    """Normalize a tight crop of plausible card proportions to landscape."""
+    height, width = image.shape[:2]
+    if not 1.42 <= max(width, height) / min(width, height) <= 1.82:
+        return None
+    return cv2.rotate(image, cv2.ROTATE_90_COUNTERCLOCKWISE) if height > width else image
+
+
+def cropped_card_text_rows(image: np.ndarray, face_box: np.ndarray) -> int:
+    """Count separated print bands on the side opposite a small portrait."""
+    height, width = image.shape[:2]
+    x1, y1, x2, y2 = face_box
+    face_area = (x2 - x1) * (y2 - y1) / (width * height)
+    if not 0.012 <= face_area <= 0.18:
+        return 0
+    center = (y1 + y2) / (2 * height) if height > width else (x1 + x2) / (2 * width)
+    if 0.40 < center < 0.60:
+        return 0
+
+    candidate = cropped_card_candidate(image)
+    if candidate is None:
+        return 0
+    height, width = candidate.shape[:2]
+    gray = cv2.resize(
+        cv2.cvtColor(candidate, cv2.COLOR_BGR2GRAY),
+        (640, round(640 * height / width)),
+        interpolation=cv2.INTER_AREA,
+    )
+    rows, columns = gray.shape
+    left, right = (0.46, 0.95) if center <= 0.40 else (0.05, 0.54)
+    region = gray[round(0.07 * rows):round(0.94 * rows), round(left * columns):round(right * columns)]
+    ink = cv2.morphologyEx(region, cv2.MORPH_BLACKHAT, np.ones((13, 13), np.uint8))
+    _, mask = cv2.threshold(ink, 23, 255, cv2.THRESH_BINARY)
+    mask = cv2.morphologyEx(mask, cv2.MORPH_CLOSE, np.ones((3, 13), np.uint8))
+    contours, _ = cv2.findContours(mask, cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_SIMPLE)
+    centers = []
+    for contour in contours:
+        _, y, w, h = cv2.boundingRect(contour)
+        if 4 <= h <= 35 and w >= max(22, 1.8 * h):
+            centers.append(y + h / 2)
+    bands = []
+    for center in sorted(centers):
+        if not bands or center - bands[-1] >= 18:
+            bands.append(center)
+    return len(bands) if bands and bands[-1] - bands[0] >= 0.33 * region.shape[0] else 0
+
+
 def card_detail_ratio(image: np.ndarray, face_box: np.ndarray) -> float:
     """Measure edges away from the portrait, where printed details should be visible."""
     height, width = image.shape[:2]
