@@ -1,0 +1,64 @@
+{
+  "n_pairs_scored": 1000,
+  "pairs_failed_detection": 0,
+  "genuine": 500,
+  "impostor": 500,
+  "clean": {
+    "auc": 0.999268,
+    "eer": 0.0010000000000000009,
+    "at_eer": {
+      "threshold": 0.2742147743701935,
+      "accuracy": 0.999,
+      "precision": 1.0,
+      "recall": 0.998,
+      "FAR": 0.0,
+      "FRR": 0.002
+    },
+    "at_far_0.01": {
+      "threshold": 0.2742147743701935,
+      "accuracy": 0.999,
+      "precision": 1.0,
+      "recall": 0.998,
+      "FAR": 0.0,
+      "FRR": 0.002
+    },
+    "at_far_0.001": {
+      "threshold": 0.2742147743701935,
+      "accuracy": 0.999,
+      "precision": 1.0,
+      "recall": 0.998,
+      "FAR": 0.0,
+      "FRR": 0.002
+    },
+    "t_low_candidate": 0.2742147743701935
+  },
+  "degraded": {
+    "auc": 0.998892,
+    "eer": 0.003000000000000001,
+    "at_eer": {
+      "threshold": 0.18872788548469543,
+      "accuracy": 0.997,
+      "precision": 0.9960079840319361,
+      "recall": 0.998,
+      "FAR": 0.004,
+      "FRR": 0.002
+    },
+    "at_far_0.01": {
+      "threshold": 0.18872788548469543,
+      "accuracy": 0.997,
+      "precision": 0.9960079840319361,
+      "recall": 0.998,
+      "FAR": 0.004,
+      "FRR": 0.002
+    },
+    "at_far_0.001": {
+      "threshold": 0.2697988748550415,
+      "accuracy": 0.997,
+      "precision": 1.0,
+      "recall": 0.994,
+      "FAR": 0.0,
+      "FRR": 0.006
+    },
+    "t_low_candidate": 0.2697988748550415
+  }
+}
