@@ -28,6 +28,12 @@ python -m uvicorn app.main:app
 Open `http://127.0.0.1:8000/test` to upload both images and view the verification
 result. Use `/docs` for Swagger UI, or send a request from the terminal.
 
+The test page can capture either image with **صوّر البطاقة** or **التقط سيلفي**.
+Grant camera access in the browser, frame the image, and press **التقط الصورة**.
+The page previews the JPEG and sends it when you press **قارن الصورتين**.
+The camera needs localhost or HTTPS. The upload fields provide another way
+to choose each image. [Camera permissions and secure contexts](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+
 ```bash
 curl -F 'id_image=@id.jpg;type=image/jpeg' \
      -F 'selfie_image=@selfie.png;type=image/png' \
@@ -57,3 +63,6 @@ dataset. Run the script with `--help` to see its dataset and sampling options.
 python -m pip install -r requirements.txt matplotlib scikit-learn
 python evaluation/evaluate.py --help
 ```
+
+See the [quality and performance measurements](quality-and-performance.md)
+for the full-verifier benchmark and the CPU thread setting.
