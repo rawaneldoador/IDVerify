@@ -1,0 +1,42 @@
+# Verification API
+
+`GET /health` returns `{"status":"ok"}` when the verification model is ready.
+
+`POST /verify` compares the face in an ID card photo with a selfie. Send a
+`multipart/form-data` request with two file fields, `id_image` and
+`selfie_image`. Both accept JPEG and PNG uploads up to 10 MiB each. The
+response includes the model's decision, similarity, thresholds, quality
+metrics, and reasons.
+
+A completed comparison returns HTTP 200 for all three model decisions
+(`match`, `no_match`, and `unable_to_verify`). A missing required field
+returns 422, an empty upload returns 400, an oversized upload returns 413,
+and an unsupported media type returns 415. Both endpoints return 503 when
+the model weights are missing. Restart the service after installing the
+weights so it can load the models.
+
+## Run locally
+
+Run these commands from the repository root.
+
+```bash
+python -m pip install -r requirements.txt
+python weights/download_weights.py
+python -m uvicorn api.main:app
+```
+
+Open `http://127.0.0.1:8000/docs` to try the API, or send a request from
+the terminal.
+
+```bash
+curl -F 'id_image=@id.jpg;type=image/jpeg' \
+     -F 'selfie_image=@selfie.png;type=image/png' \
+     http://127.0.0.1:8000/verify
+```
+
+## Run the API tests
+
+```bash
+python -m pip install -r requirements-dev.txt
+python -m unittest discover -s tests -v
+```
