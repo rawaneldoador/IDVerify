@@ -1,0 +1,40 @@
+import json
+from pathlib import Path
+from tempfile import TemporaryDirectory
+from unittest import TestCase
+from unittest.mock import patch
+
+import cv2
+import numpy as np
+
+from app.infrastructure.verification_audit import LocalVerificationAudit
+
+
+class VerificationAuditTest(TestCase):
+    def test_records_only_processed_crops_and_diagnostics(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            store = LocalVerificationAudit(directory, "det_10g.onnx", "w600k_r50.onnx")
+            face = np.full((112, 112, 3), 120, dtype=np.uint8)
+            result = {"decision": "unable_to_verify", "similarity": None, "reasons": ["selfie_no_face"]}
+
+            audit_id = store.write(result, face, None, 25.53)
+            self.assertIsNotNone(audit_id)
+            case = directory / audit_id
+            metadata = json.loads((case / "result.json").read_text())
+            self.assertEqual(metadata["crops"], {"id": "id_face.png"})
+            self.assertEqual(metadata["result"], result)
+            self.assertEqual(metadata["verification_ms"], 25.53)
+            self.assertEqual(cv2.imread(str(case / "id_face.png")).shape, (112, 112, 3))
+            self.assertEqual({file.name for file in case.iterdir()}, {"id_face.png", "result.json"})
+            self.assertEqual(case.stat().st_mode & 0o777, 0o700)
+            self.assertEqual((case / "id_face.png").stat().st_mode & 0o777, 0o600)
+
+    def test_failed_write_leaves_no_partial_case(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            store = LocalVerificationAudit(directory, "detector", "recognizer")
+            with patch("app.infrastructure.verification_audit.cv2.imencode", return_value=(False, None)):
+                with self.assertLogs("app.infrastructure.verification_audit", "WARNING"):
+                    self.assertIsNone(store.write({}, np.zeros((112, 112, 3), dtype=np.uint8), None, 10))
+            self.assertEqual(list(directory.iterdir()), [])

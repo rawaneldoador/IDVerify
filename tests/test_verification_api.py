@@ -35,6 +35,17 @@ class VerificationAPITest(TestCase):
         self.assertEqual(response.status_code, 200)
         self.assertEqual(response.json(), {"status": "ok"})
 
+    def test_capture_check_reports_invalid_input_without_comparing(self):
+        self.verifier.check_capture.return_value = {
+            "valid": False, "quality": {}, "reasons": ["id_card_not_found"]
+        }
+        with TestClient(app) as client:
+            response = client.post("/capture-check/id", files={"image": self.files["id_image"]})
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.json()["reasons"], ["id_card_not_found"])
+        self.verifier.check_capture.assert_called_once_with(b"id image", "id")
+        self.verifier.verify.assert_not_called()
+
     def test_web_interface_serves_the_upload_form_and_assets(self):
         with TestClient(app) as client:
             page = client.get("/test")

@@ -3,6 +3,7 @@ from pathlib import Path
 
 import onnxruntime as ort
 
+from app.infrastructure.verification_audit import LocalVerificationAudit
 from app.services.verification import IDVerifier
 from app.vision.arcface import ArcFace
 from app.vision.scrfd import SCRFD
@@ -38,11 +39,16 @@ def load_models(
     return detector, recognizer
 
 
-def create_verifier() -> IDVerifier:
-    return IDVerifier(*load_models(WEIGHTS))
+def create_verifier(*, require_card: bool = True) -> IDVerifier:
+    return IDVerifier(*load_models(WEIGHTS), require_card=require_card)
 
 
 def load_verifier() -> IDVerifier | None:
     if not all((WEIGHTS / name).is_file() for name in (DETECTOR_WEIGHTS, RECOGNIZER_WEIGHTS)):
         return None
-    return create_verifier()
+    directory = os.getenv("IDVERIFY_AUDIT_DIR")
+    audit = (
+        LocalVerificationAudit(Path(directory).expanduser(), DETECTOR_WEIGHTS, RECOGNIZER_WEIGHTS)
+        if directory else None
+    )
+    return IDVerifier(*load_models(WEIGHTS), audit=audit)

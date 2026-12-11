@@ -46,6 +46,7 @@ def assess_face(img_bgr, face, limits=None):
         "blur": float(cv2.Laplacian(gray, cv2.CV_64F).var()),
         "brightness": float(gray.mean()),
         "contrast": float(gray.std()),
+        "highlight_fraction": float(np.mean(gray >= 248)),
         "yaw": estimate_yaw(face.landmarks),
         "det_score": float(face.score),
     }
