@@ -8,8 +8,8 @@ sys.path.insert(0, str(pathlib.Path(__file__).resolve().parents[1]))
 import cv2
 import onnxruntime as ort
 ort.set_default_logger_severity(3)
-from idverify.pipeline import IDVerifier
-from idverify.quality.assess import assess_face
+from app.infrastructure.verification import create_verifier
+from app.vision.quality import assess_face
 
 HINTS = {
     "face_too_small": "Move closer", "blurry": "Hold still / focus",
@@ -63,7 +63,7 @@ def to_jpeg(frame):
 
 
 if __name__ == "__main__":
-    verifier = IDVerifier()
+    verifier = create_verifier()
     cap = open_camera()
     id_frame = capture(cap, verifier, "id", "1/2: Show the ID card (photo side) - SPACE to capture")
     selfie = capture(cap, verifier, "selfie", "2/2: Look at the camera - SPACE to capture") if id_frame is not None else None

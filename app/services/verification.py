@@ -1,13 +1,12 @@
-"""IDVerifier: the single class the API calls."""
-import pathlib
+"""Compare an ID photo with a selfie using injected vision models."""
+from __future__ import annotations
+
 import cv2
 import numpy as np
-from .detection.scrfd import SCRFD
-from .alignment.align import align_face
-from .recognition.arcface import ArcFace, cosine
-from .quality.assess import assess_face
 
-WEIGHTS = pathlib.Path(__file__).resolve().parents[1] / "weights"
+from app.vision.alignment import align_face
+from app.vision.contracts import FaceDetector, FaceRecognizer
+from app.vision.quality import assess_face
 
 # PLACEHOLDERS - must be calibrated on real data (LFW + degraded pairs).
 T_HIGH = 0.40   # score >= T_HIGH            -> match
@@ -15,11 +14,20 @@ T_LOW = 0.25    # score <  T_LOW             -> no_match; in between -> unable_t
 
 
 class IDVerifier:
-    def __init__(self, weights_dir=WEIGHTS, t_high=T_HIGH, t_low=T_LOW, quality_limits=None):
-        weights_dir = pathlib.Path(weights_dir)
-        self.det = SCRFD(str(weights_dir / "det_10g.onnx"))
-        self.rec = ArcFace(str(weights_dir / "w600k_r50.onnx"))
-        self.t_high, self.t_low, self.limits = t_high, t_low, quality_limits
+    def __init__(
+        self,
+        detector: FaceDetector,
+        recognizer: FaceRecognizer,
+        *,
+        t_high: float = T_HIGH,
+        t_low: float = T_LOW,
+        quality_limits: dict[str, int | float] | None = None,
+    ):
+        self.det = detector
+        self.rec = recognizer
+        self.t_high = t_high
+        self.t_low = t_low
+        self.limits = quality_limits
 
     @staticmethod
     def _decode(data):
@@ -51,7 +59,8 @@ class IDVerifier:
                "quality": {"id": id_q, "selfie": sf_q}, "reasons": reasons}
         if id_emb is None or sf_emb is None:
             return out
-        score = cosine(id_emb, sf_emb)
+        # The recognizer returns unit-normalized embeddings.
+        score = float(np.dot(id_emb, sf_emb))
         out["similarity"] = round(score, 4)
         if reasons:                      # bad quality -> never trust the score
             return out

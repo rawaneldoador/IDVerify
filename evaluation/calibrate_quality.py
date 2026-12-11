@@ -18,10 +18,9 @@ import onnxruntime as ort
 ort.set_default_logger_severity(3)
 
 from evaluate import load_lfw, read_pair_specs, degrade, REPORTS
-from idverify.detection.scrfd import SCRFD
-from idverify.alignment.align import align_face
-from idverify.recognition.arcface import ArcFace
-from idverify.quality.assess import assess_face, reasons_from_metrics, DEFAULT_LIMITS
+from app.infrastructure.verification import WEIGHTS, load_models
+from app.vision.alignment import align_face
+from app.vision.quality import DEFAULT_LIMITS, assess_face, reasons_from_metrics
 
 KEYS = ["face_width", "blur", "contrast", "brightness", "yaw", "det_score"]
 DATA_FILE = REPORTS / "quality_data.npz"
@@ -149,8 +148,7 @@ if __name__ == "__main__":
     ap.add_argument("--lfw_home", default=None, help="skip sklearn download, read an extracted LFW folder")
     a = ap.parse_args()
     if not a.analyze_only:
-        det = SCRFD(str(ROOT / "weights" / "det_10g.onnx"), input_size=(320, 320))
-        rec = ArcFace(str(ROOT / "weights" / "w600k_r50.onnx"))
+        det, rec = load_models(WEIGHTS, input_size=(320, 320))
         if a.lfw_home:
             specs, labels = read_pair_specs(a.lfw_home)
         else:
