@@ -1,6 +1,7 @@
 
 numpy
 opencv-python-headless
+pillow
 onnxruntime
 fastapi>=0.167
 pydantic>=2.9

@@ -35,8 +35,8 @@ def read_pairs(manifest: Path) -> list[tuple[bytes, bytes, str]]:
     return pairs
 
 
-def benchmark(pairs: list[tuple[bytes, bytes, str]], workers: int) -> dict:
-    verifier = create_verifier()
+def benchmark(pairs: list[tuple[bytes, bytes, str]], workers: int, *, face_only: bool = False) -> dict:
+    verifier = create_verifier(require_card=not face_only)
     for id_image, selfie_image, _ in pairs[:4]:
         verifier.verify(id_image, selfie_image)
 
@@ -69,6 +69,7 @@ def benchmark(pairs: list[tuple[bytes, bytes, str]], workers: int) -> dict:
     return {
         "pairs": len(pairs),
         "workers": workers,
+        "mode": "face_only" if face_only else "capture_validation",
         "decisions": decisions,
         "false_accept_rate": decisions["impostor"]["match"] / impostor if impostor else None,
         "true_accept_rate": decisions["genuine"]["match"] / genuine if genuine else None,
@@ -85,10 +86,11 @@ if __name__ == "__main__":
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("manifest", type=Path)
     parser.add_argument("--workers", type=int, default=1)
+    parser.add_argument("--face-only", action="store_true", help="Compare face pair datasets that contain no ID cards")
     args = parser.parse_args()
     if args.workers < 1:
         parser.error("--workers must be at least 1")
     try:
-        print(json.dumps(benchmark(read_pairs(args.manifest), args.workers), indent=2))
+        print(json.dumps(benchmark(read_pairs(args.manifest), args.workers, face_only=args.face_only), indent=2))
     except (ValueError, OSError) as exc:
         parser.error(str(exc))

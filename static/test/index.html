@@ -20,19 +20,21 @@
         <div class="uploads">
           <div class="upload">
             <label for="id_image">صورة البطاقة</label>
-            <input id="id_image" type="file" name="id_image" accept="image/jpeg,image/png" required>
+            <input id="id_image" type="file" name="id_image" accept="image/jpeg,image/png" aria-describedby="id_image-check" required>
             <button class="secondary" type="button" data-camera="id_image" data-facing="environment" aria-haspopup="dialog">صوّر البطاقة</button>
             <img id="id_image-preview" alt="معاينة صورة البطاقة" hidden>
+            <p id="id_image-check" class="capture-check" aria-live="polite"></p>
           </div>
           <div class="upload">
             <label for="selfie_image">صورة السيلفي</label>
-            <input id="selfie_image" type="file" name="selfie_image" accept="image/jpeg,image/png" required>
+            <input id="selfie_image" type="file" name="selfie_image" accept="image/jpeg,image/png" aria-describedby="selfie_image-check" required>
             <button class="secondary" type="button" data-camera="selfie_image" data-facing="user" aria-haspopup="dialog">التقط سيلفي</button>
             <img id="selfie_image-preview" alt="معاينة صورة السيلفي" hidden>
+            <p id="selfie_image-check" class="capture-check" aria-live="polite"></p>
           </div>
         </div>
         <div class="actions">
-          <button type="submit">قارن الصورتين</button>
+          <button type="submit" disabled>قارن الصورتين</button>
           <small>JPEG أو PNG · حتى 10 MiB لكل صورة</small>
         </div>
       </form>
@@ -40,6 +42,7 @@
       <section id="result" aria-labelledby="result-title" hidden>
         <h2 id="result-title"></h2>
         <p id="similarity"></p>
+        <p id="audit-reference" hidden></p>
         <details>
           <summary>تفاصيل النتيجة</summary>
           <pre id="payload" dir="ltr"></pre>

@@ -4,14 +4,26 @@ from fastapi import APIRouter, File, Request, UploadFile
 
 from app.api.deps import require_verifier
 from app.api.uploads import read_image
-from app.schemas.verification import VerificationResponse
+from app.schemas.verification import CaptureCheckResponse, VerificationResponse
+from app.services.verification import CaptureKind
 
 
 router = APIRouter()
 
 
+@router.post("/capture-check/{kind}")
+def check_capture(
+    request: Request,
+    kind: CaptureKind,
+    image: Annotated[UploadFile, File(description="Image for the selected capture field")],
+) -> CaptureCheckResponse:
+    verifier = require_verifier(request)
+    return CaptureCheckResponse.model_validate(verifier.check_capture(read_image(image, kind), kind))
+
+
 @router.post(
     "/verify",
+    response_model_exclude_unset=True,
     responses={
         400: {"description": "Empty upload"},
         413: {"description": "Image exceeds 10 MiB"},

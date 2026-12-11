@@ -13,7 +13,7 @@ class VerificationServiceTest(TestCase):
         detector = Mock(spec=FaceDetector)
         detector.detect.return_value = []
         recognizer = Mock(spec=FaceRecognizer)
-        verifier = IDVerifier(detector, recognizer)
+        verifier = IDVerifier(detector, recognizer, require_card=False)
         _, png = cv2.imencode(".png", np.zeros((112, 112, 3), dtype=np.uint8))
         result = verifier.verify(png.tobytes(), b"")
         self.assertEqual(result["reasons"], ["id_no_face", "selfie_invalid_image"])
@@ -23,7 +23,7 @@ class VerificationServiceTest(TestCase):
         detector = Mock(spec=FaceDetector)
         detector.detect.return_value = []
         recognizer = Mock(spec=FaceRecognizer)
-        verifier = IDVerifier(detector, recognizer)
+        verifier = IDVerifier(detector, recognizer, require_card=False)
         _, png = cv2.imencode(".png", np.zeros((112, 112, 3), dtype=np.uint8))
         with patch("app.services.verification.find_small_face", return_value=None) as retry:
             result = verifier.verify(png.tobytes(), png.tobytes())
@@ -36,7 +36,7 @@ class VerificationServiceTest(TestCase):
             Face(np.array([8, 8, 104, 104]), 0.99, np.full((5, 2), 56))
         ]
         recognizer = Mock(spec=FaceRecognizer)
-        verifier = IDVerifier(detector, recognizer)
+        verifier = IDVerifier(detector, recognizer, require_card=False)
         _, png = cv2.imencode(".png", np.full((112, 112, 3), 128, dtype=np.uint8))
 
         result = verifier.verify(png.tobytes(), png.tobytes())
@@ -55,7 +55,7 @@ class VerificationServiceTest(TestCase):
         )
         detector.detect.side_effect = [[face], []]
         recognizer = Mock(spec=FaceRecognizer)
-        verifier = IDVerifier(detector, recognizer)
+        verifier = IDVerifier(detector, recognizer, require_card=False)
         _, png = cv2.imencode(".png", np.full((112, 112, 3), 128, dtype=np.uint8))
 
         with patch("app.services.verification.find_close_faces", return_value=[face, face]):
@@ -79,6 +79,7 @@ class VerificationServiceTest(TestCase):
             detector,
             recognizer,
             quality_limits={"min_blur": 0, "min_contrast": 0},
+            require_card=False,
         )
         image = np.full((112, 112, 3), 128, dtype=np.uint8)
         encoded, png = cv2.imencode(".png", image)

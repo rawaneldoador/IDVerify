@@ -1,10 +1,15 @@
 """Compare an ID photo with a selfie using injected vision models."""
 from __future__ import annotations
 
+from time import perf_counter
+from typing import Literal, Protocol
+
 import cv2
 import numpy as np
 
 from app.vision.alignment import align_face
+from app.vision.capture import capture_metrics, decode_capture
+from app.vision.card import card_detail_ratio, find_card
 from app.vision.contracts import FaceDetector, FaceRecognizer
 from app.vision.quality import DEFAULT_LIMITS, assess_face
 from app.vision.tiling import find_close_faces, find_small_face, refine_detected_face
@@ -12,6 +17,19 @@ from app.vision.tiling import find_close_faces, find_small_face, refine_detected
 # PLACEHOLDERS - must be calibrated on real data (LFW + degraded pairs).
 T_HIGH = 0.40   # score >= T_HIGH            -> match
 T_LOW = 0.25    # score <  T_LOW             -> no_match; in between -> unable_to_verify
+
+
+CaptureKind = Literal["id", "selfie"]
+
+
+class VerificationAudit(Protocol):
+    def write(
+        self,
+        result: dict,
+        id_face: np.ndarray | None,
+        selfie_face: np.ndarray | None,
+        elapsed_ms: float,
+    ) -> str | None: ...
 
 
 class IDVerifier:
@@ -23,74 +41,133 @@ class IDVerifier:
         t_high: float = T_HIGH,
         t_low: float = T_LOW,
         quality_limits: dict[str, int | float] | None = None,
+        require_card: bool = True,
+        audit: VerificationAudit | None = None,
     ):
         self.det = detector
         self.rec = recognizer
         self.t_high = t_high
         self.t_low = t_low
         self.limits = quality_limits
+        self.require_card = require_card
+        self.audit = audit
 
-    @staticmethod
-    def _decode(data):
-        if not data:
-            return None
-        try:
-            return cv2.imdecode(np.frombuffer(data, np.uint8), cv2.IMREAD_COLOR)
-        except cv2.error:
-            return None
+    def check_capture(self, data: bytes, kind: CaptureKind) -> dict:
+        aligned, metrics, reasons = self._prepare(data, kind)
+        return {"valid": aligned is not None and not reasons, "quality": metrics, "reasons": reasons}
 
-    def _prepare(self, data, kind):
-        """Returns (aligned face | None, quality dict, reasons)."""
-        img = self._decode(data)
-        if img is None:
-            return None, {}, [f"{kind}_invalid_image"]
-        faces = self.det.detect(img)
+    def _prepare(self, data: bytes, kind: CaptureKind):
+        image, error = decode_capture(data)
+        if error is not None:
+            return None, {}, [f"{kind}_{error}"]
+
+        height, width = image.shape[:2]
+        metrics = {"image_width": width, "image_height": height}
+        reasons = []
+        if self.require_card and kind == "id":
+            card = find_card(image)
+            if card is None:
+                return None, metrics, ["id_card_not_found"]
+            metrics.update(card_coverage=card.coverage, card_width=card.width)
+            if card.coverage < 0.20 or card.width < 400:
+                reasons.append("id_card_too_small")
+            image = card.rectify(image)
+
+        faces = self.det.detect(image)
+        if not faces and self.require_card and kind == "id":
+            # The outline identifies landscape orientation, but not which end is up.
+            rotated = cv2.rotate(image, cv2.ROTATE_180)
+            faces = self.det.detect(rotated)
+            if faces:
+                image = rotated
         primary_detection = bool(faces)
         if not faces:
-            faces = find_close_faces(self.det, img)
+            faces = find_close_faces(self.det, image)
         if not faces and kind == "id":
-            face = find_small_face(self.det, img)
+            face = find_small_face(self.det, image)
             if face is not None:
                 faces = [face]
         if not faces:
-            return None, {}, [f"{kind}_no_face"]
+            return None, metrics, reasons + [f"{kind}_no_face"]
         if kind == "selfie" and len(faces) > 1:
-            return None, {}, ["selfie_multiple_faces"]
-        face = max(faces, key=lambda f: f.area)
+            return None, metrics, ["selfie_multiple_faces"]
+
+        face = max(faces, key=lambda item: item.area)
+        if self.require_card and kind == "id" and any(
+            other is not face and other.area >= 0.75 * face.area for other in faces
+        ):
+            return None, metrics, reasons + ["id_ambiguous_portrait"]
+
         minimum_confidence = (self.limits or {}).get("min_det_score", DEFAULT_LIMITS["min_det_score"])
         if kind == "id" and primary_detection and face.score < minimum_confidence:
-            face = refine_detected_face(self.det, img, face)
-        q = assess_face(img, face, self.limits)
-        reasons = [f"{kind}_{r}" for r in q["reasons"]]
+            face = refine_detected_face(self.det, image, face)
+
+        quality = assess_face(image, face, self.limits)
+        metrics.update(quality["metrics"])
+        reasons.extend(f"{kind}_{reason}" for reason in quality["reasons"])
+        if self.require_card:
+            capture = capture_metrics(image, face)
+            metrics.update(capture)
+            if capture["face_border_margin"] < 0.01:
+                reasons.append(f"{kind}_face_clipped")
+            if kind == "id":
+                detail_ratio = card_detail_ratio(image, face.bbox)
+                metrics["card_detail_ratio"] = detail_ratio
+                if detail_ratio < 0.012:
+                    reasons.append("id_card_details_unclear")
+                if capture["eye_distance"] < 18:
+                    reasons.append("id_portrait_low_resolution")
+            else:
+                if capture["eye_distance"] < 24 or capture["face_fraction"] < 0.16:
+                    reasons.append("selfie_face_too_far")
+                if capture["roll_degrees"] > 25:
+                    reasons.append("selfie_head_tilted")
+                card = find_card(image)
+                if card is not None and card.coverage >= 0.35:
+                    center = tuple(map(float, face.bbox.reshape(2, 2).mean(axis=0)))
+                    area_ratio = face.area / (card.coverage * image.shape[0] * image.shape[1])
+                    if area_ratio < 0.19 and cv2.pointPolygonTest(card.corners, center, False) >= 0:
+                        reasons.append("selfie_document_detected")
+                if metrics["highlight_fraction"] > 0.22:
+                    reasons.append("selfie_face_glare")
+
         try:
-            aligned = align_face(img, face.landmarks)
+            aligned = align_face(image, face.landmarks)
         except ValueError:
-            return None, q["metrics"], reasons + [f"{kind}_alignment_failed"]
-        return aligned, q["metrics"], reasons
+            return None, metrics, reasons + [f"{kind}_alignment_failed"]
+        return aligned, metrics, reasons
 
     def verify(self, id_bytes, selfie_bytes):
+        started = perf_counter()
         id_face, id_q, id_r = self._prepare(id_bytes, "id")
         sf_face, sf_q, sf_r = self._prepare(selfie_bytes, "selfie")
         reasons = id_r + sf_r
         out = {"decision": "unable_to_verify", "similarity": None,
                "thresholds": {"match": self.t_high, "no_match": self.t_low},
                "quality": {"id": id_q, "selfie": sf_q}, "reasons": reasons}
-        if id_face is None or sf_face is None:
-            return out
+        if self.require_card and id_bytes and id_bytes == selfie_bytes:
+            reasons.append("selfie_same_as_id")
+        if id_face is not None and sf_face is not None and not reasons:
+            self._compare(id_face, sf_face, out)
+
+        if self.audit is not None:
+            audit_id = self.audit.write(out, id_face, sf_face, (perf_counter() - started) * 1000)
+            if audit_id:
+                out["audit_id"] = audit_id
+        return out
+
+    def _compare(self, id_face: np.ndarray, selfie_face: np.ndarray, result: dict) -> None:
         id_emb = self.rec.embed(id_face)
-        sf_emb = self.rec.embed(sf_face)
+        sf_emb = self.rec.embed(selfie_face)
         # The recognizer returns unit-normalized embeddings.
         score = float(np.dot(id_emb, sf_emb))
         if not np.isfinite(score):
-            reasons.append("invalid_similarity")
-            return out
-        out["similarity"] = round(score, 4)
-        if reasons:                      # bad quality -> never trust the score
-            return out
+            result["reasons"].append("invalid_similarity")
+            return
+        result["similarity"] = round(score, 4)
         if score >= self.t_high:
-            out["decision"] = "match"
+            result["decision"] = "match"
         elif score < self.t_low:
-            out["decision"] = "no_match"
+            result["decision"] = "no_match"
         else:
-            out["reasons"].append("score_in_gray_zone")
-        return out
+            result["reasons"].append("score_in_gray_zone")
