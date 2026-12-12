@@ -1,3 +1,4 @@
+import os
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -6,7 +7,7 @@ from unittest.mock import Mock, patch
 from fastapi.testclient import TestClient
 
 from app.api.uploads import MAX_IMAGE_BYTES
-from app.infrastructure.verification import load_verifier
+from app.infrastructure.verification import DEFAULT_AUDIT_DIR, load_verifier
 from app.main import app
 
 
@@ -95,6 +96,24 @@ class VerificationAPITest(TestCase):
             with patch("app.infrastructure.verification.WEIGHTS", Path(empty_weights)), TestClient(app) as client:
                 self.assertEqual(client.get("/health").status_code, 503)
                 self.assertEqual(client.post("/verify", files=self.files).status_code, 503)
+
+    def test_verifier_uses_local_logs_unless_a_directory_is_configured(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            (directory / "det_10g.onnx").touch()
+            (directory / "w600k_r50.onnx").touch()
+            with (
+                patch("app.infrastructure.verification.WEIGHTS", directory),
+                patch("app.infrastructure.verification.load_models", return_value=(Mock(), Mock())),
+                patch.dict(os.environ),
+            ):
+                os.environ.pop("IDVERIFY_AUDIT_DIR", None)
+                self.assertEqual(load_verifier().audit.directory, DEFAULT_AUDIT_DIR)
+                custom = directory / "custom-logs"
+                os.environ["IDVERIFY_AUDIT_DIR"] = str(custom)
+                self.assertEqual(load_verifier().audit.directory, custom)
+                os.environ["IDVERIFY_AUDIT_DIR"] = ""
+                self.assertIsNone(load_verifier().audit)
 
     def test_verify_limits_the_total_multipart_body(self):
         image = b"x" * MAX_IMAGE_BYTES
