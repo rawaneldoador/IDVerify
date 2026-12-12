@@ -53,6 +53,7 @@ class VerificationAPITest(TestCase):
         with TestClient(app) as client:
             page = client.get("/test")
             self.assertEqual(page.status_code, 200)
+            self.assertEqual(client.get("/").content, page.content)
             self.assertIn('action="/verify"', page.text)
             self.assertIn('name="id_image"', page.text)
             self.assertIn('name="selfie_image"', page.text)

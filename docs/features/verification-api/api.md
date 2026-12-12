@@ -38,14 +38,22 @@ python weights/download_weights.py
 python -m uvicorn app.main:app
 ```
 
-Open `http://127.0.0.1:8000/test` to upload both images and view the verification
-result. Use `/docs` for Swagger UI, or send a request from the terminal.
+Open `http://127.0.0.1:8000/` for the Arabic verification interface. The
+existing `/test` URL opens the same page. Use `/docs` for Swagger UI.
 
-The test page can capture either image with **صوّر البطاقة** or **التقط سيلفي**.
-Grant camera access in the browser, frame the image, and press **التقط الصورة**.
-The page previews the JPEG and sends it when you press **قارن الصورتين**.
-The camera needs localhost or HTTPS. The upload fields provide another way
-to choose each image. [Camera permissions and secure contexts](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+For each field, upload a picture or open the camera. The page requests the
+rear camera for the card and the front camera for the selfie when the device
+offers them. The shutter becomes available once the preview has a live frame.
+Capturing, closing the camera, or leaving the page releases the stream.
+If camera access fails, close the dialog and choose a saved JPEG or PNG.
+When testing on a phone, open the site over HTTPS. Localhost also works for
+a browser running on the server's machine. [Browser camera permissions](https://developer.mozilla.org/en-US/docs/Web/API/MediaDevices/getUserMedia)
+
+Selecting or capturing a photo sends it to its capture-check endpoint.
+After both photos pass, press **قارن الصورتين** to send the pair to
+`/verify`. The result shows the decision and provides expandable
+diagnostics. See [local audit storage](capture-validation.md#local-review)
+for the records and face crops the API saves.
 
 ```bash
 curl -F 'id_image=@id.jpg;type=image/jpeg' \
@@ -58,6 +66,12 @@ curl -F 'id_image=@id.jpg;type=image/jpeg' \
 ```bash
 python -m pip install -r requirements-dev.txt
 python -m unittest discover -s tests -v
+```
+
+The camera lifecycle tests use the built-in test runner in Node.js 22.
+
+```bash
+node --test tests/test_camera.mjs
 ```
 
 ## Run the local tools
