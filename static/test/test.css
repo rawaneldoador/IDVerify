@@ -25,16 +25,6 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
   outline: 3px solid var(--purple);
   outline-offset: 4px;
 }
-.sr-only {
-  position: absolute;
-  width: 1px;
-  height: 1px;
-  padding: 0;
-  clip-path: inset(50%);
-  overflow: hidden;
-  white-space: nowrap;
-}
-
 .site-header {
   background: #fff;
   border-bottom: 1px solid var(--line);
@@ -68,9 +58,9 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
   border-radius: .75rem;
 }
 .brand-mark { color: var(--mint); background: var(--ink); }
-.docs-link {
+.brand-mark .card-icon { transform: scale(1.25); }
+.language-toggle {
   display: inline-flex;
-  gap: .35em;
   align-items: center;
   min-height: 2.75rem;
   padding-inline: .85rem;
@@ -79,13 +69,14 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
   color: var(--ink);
   font-size: .825rem;
   font-weight: 700;
-  text-decoration: none;
+  background: #fff;
 }
-.docs-link:hover { background: #f5effc; }
-.docs-link span { color: var(--purple); font-size: 1rem; }
+.language-toggle:hover { background: #f5effc; }
 
 main { padding-block: 1.65rem 3.25rem; }
 .hero {
+  --hero-tint: 16%;
+  --hero-grid-direction: 90deg;
   display: grid;
   grid-template-columns: minmax(0, 1fr) minmax(15rem, 40%);
   align-items: center;
@@ -96,7 +87,7 @@ main { padding-block: 1.65rem 3.25rem; }
   padding: 1.75rem clamp(1.5rem, 5vw, 3.5rem);
   border-radius: 1.5rem;
   color: #fff;
-  background: radial-gradient(ellipse at 16% 75%, #372957, transparent 55%), var(--ink);
+  background: radial-gradient(ellipse at var(--hero-tint) 75%, #372957, transparent 55%), var(--ink);
 }
 .hero::before {
   content: "";
@@ -106,7 +97,7 @@ main { padding-block: 1.65rem 3.25rem; }
   background: linear-gradient(90deg, rgb(223 207 253 / .12) 1px, transparent 1px),
               linear-gradient(rgb(223 207 253 / .12) 1px, transparent 1px);
   background-size: 1.6rem 1.6rem;
-  mask-image: linear-gradient(90deg, #000, transparent 48%);
+  mask-image: linear-gradient(var(--hero-grid-direction), #000, transparent 48%);
   opacity: .45;
 }
 .hero h1 {
@@ -114,7 +105,8 @@ main { padding-block: 1.65rem 3.25rem; }
   line-height: 1.25;
   font-weight: 800;
 }
-.hero h1 span { color: #d8c0ff; }
+:root[dir="ltr"] .hero { --hero-tint: 84%; --hero-grid-direction: 270deg; }
+.hero h1 span:last-child { color: #d8c0ff; }
 .hero p {
   max-width: 28rem;
   margin-top: .8rem;
@@ -379,19 +371,6 @@ main { padding-block: 1.65rem 3.25rem; }
 }
 
 .icon { display: inline-block; flex: none; position: relative; width: 1.15rem; height: 1.15rem; }
-.scan-icon {
-  width: .95rem;
-  height: .95rem;
-  border: 2px dashed currentColor;
-  border-radius: .2rem;
-}
-.scan-icon::after {
-  content: "";
-  position: absolute;
-  inset: 30%;
-  border-radius: 50%;
-  background: currentColor;
-}
 .card-icon, .camera-icon {
   border: 1.6px solid currentColor;
   border-radius: .22rem;
@@ -513,6 +492,7 @@ button, .file-control label {
   color: var(--ink);
   background: #fff;
   border-color: #ddd6e8;
+  text-align: center;
   pointer-events: none;
 }
 .file-control input:hover + label { background: #f8f5fc; }
@@ -576,7 +556,8 @@ button, .file-control label {
 }
 .compare-button:hover { background: #431f91; }
 .compare-button:disabled { color: #605771; background: #eee9f3; opacity: 1; }
-.compare-button span { font-size: 1rem; }
+.compare-arrow { font-size: 1rem; }
+:root[dir="rtl"] .compare-arrow { transform: scaleX(-1); }
 
 #status {
   margin-top: .8rem;
@@ -711,9 +692,10 @@ dialog h2 { font-size: 1.2rem; }
     border-radius: 1.05rem;
   }
   .hero h1 { font-size: clamp(1.57rem, 5.8vw, 2.25rem); }
+  :root[lang="en"] .hero h1 { font-size: clamp(1.25rem, 5.5vw, 2rem); }
   .hero p { margin-top: .5rem; font-size: .86rem; }
   .hero-art-slot { --art-scale: .51; height: 5rem; }
-  .hero::before { mask-image: linear-gradient(90deg, #000, transparent 62%); }
+  .hero::before { mask-image: linear-gradient(var(--hero-grid-direction), #000, transparent 62%); }
   .section-heading { margin-top: 1.1rem; }
   .section-heading h2 { font-size: 1.13rem; }
   .uploads { grid-template-columns: minmax(0, 1fr); gap: .7rem; }
@@ -726,6 +708,7 @@ dialog h2 { font-size: 1.2rem; }
   .hero { grid-template-columns: minmax(0, 1fr) 4.85rem; }
   .hero-art-slot { --art-scale: .42; }
   .capture-stage { height: 6.2rem; }
+  .file-control label { padding-inline: .45rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   button, .file-control label { transition: none; }

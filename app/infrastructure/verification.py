@@ -5,13 +5,12 @@ import onnxruntime as ort
 
 from app.infrastructure.verification_audit import LocalVerificationAudit
 from app.services.verification import IDVerifier
+from app.settings import PROJECT_ROOT, audit_directory
 from app.vision.arcface import ArcFace
 from app.vision.scrfd import SCRFD
 
 
-PROJECT_ROOT = Path(__file__).resolve().parents[2]
 WEIGHTS = PROJECT_ROOT / "weights"
-DEFAULT_AUDIT_DIR = PROJECT_ROOT / "logs"
 DETECTOR_WEIGHTS = "det_10g.onnx"
 RECOGNIZER_WEIGHTS = "w600k_r50.onnx"
 
@@ -48,9 +47,9 @@ def create_verifier(*, require_card: bool = True) -> IDVerifier:
 def load_verifier() -> IDVerifier | None:
     if not all((WEIGHTS / name).is_file() for name in (DETECTOR_WEIGHTS, RECOGNIZER_WEIGHTS)):
         return None
-    directory = os.getenv("IDVERIFY_AUDIT_DIR", str(DEFAULT_AUDIT_DIR))
+    directory = audit_directory()
     audit = (
-        LocalVerificationAudit(Path(directory).expanduser(), DETECTOR_WEIGHTS, RECOGNIZER_WEIGHTS)
+        LocalVerificationAudit(directory, DETECTOR_WEIGHTS, RECOGNIZER_WEIGHTS)
         if directory else None
     )
     return IDVerifier(*load_models(WEIGHTS), audit=audit)

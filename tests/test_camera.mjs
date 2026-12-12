@@ -23,7 +23,7 @@ function makeStream() {
   return { track, getTracks: () => [track], getVideoTracks: () => [track] };
 }
 
-function setup(t) {
+function setup(t, getLanguage) {
   const video = Object.assign(new EventTarget(), {
     HAVE_CURRENT_DATA: 2,
     readyState: 1,
@@ -81,7 +81,7 @@ function setup(t) {
     });
   }
   const captures = [];
-  const openCamera = cameraCapture(dialog, (...args) => captures.push(args));
+  const openCamera = cameraCapture(dialog, (...args) => captures.push(args), getLanguage);
   t.after(() => dialog.close());
 
   return {
@@ -280,4 +280,39 @@ test("allows another capture after drawing or JPEG encoding fails", async (t) =>
   camera.click();
   camera.encodes.at(-1).callback(jpeg);
   assert.equal(camera.captures.length, 1);
+});
+
+test("retranslates camera status and heading without making another camera request", async (t) => {
+  let language = "ar";
+  const camera = setup(t, () => language);
+  const pending = deferred();
+  camera.navigator.mediaDevices.getUserMedia = () => {
+    camera.requests.push("camera");
+    return pending.promise;
+  };
+  const heading = () => language === "ar" ? "التقط سيلفي" : "Take a selfie";
+  const open = camera.openCamera("selfie_image", "user", heading);
+  assert.equal(camera.title.textContent, "التقط سيلفي");
+  assert.equal(camera.status.textContent, "جاري فتح الكاميرا…");
+
+  language = "en";
+  camera.window.dispatchEvent(new Event("idverify-languagechange"));
+  assert.equal(camera.title.textContent, "Take a selfie");
+  assert.equal(camera.status.textContent, "Opening the camera…");
+
+  pending.resolve(camera.stream);
+  await open;
+  camera.video.readyState = 2;
+  camera.video.dispatchEvent(new Event("loadeddata"));
+  camera.click();
+  assert.equal(camera.status.textContent, "Saving the photo…");
+  camera.encodes[0].callback(null);
+  assert.match(camera.status.textContent, /Couldn’t save/);
+
+  language = "ar";
+  camera.window.dispatchEvent(new Event("idverify-languagechange"));
+  assert.match(camera.status.textContent, /حفظ الصورة فشل/);
+  assert.equal(camera.requests.length, 1);
+  assert.equal(camera.video.srcObject, camera.stream);
+  assert.equal(camera.button.disabled, false);
 });

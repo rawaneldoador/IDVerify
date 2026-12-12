@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#201a35">
-  <title>التحقق من الوجه | IDVerify</title>
+  <title data-i18n="pageTitle">التحقق من الوجه | IDVerify</title>
   <link rel="stylesheet" href="/test-assets/test.css">
   <script type="module" src="/test-assets/test.js"></script>
 </head>
@@ -12,17 +12,17 @@
   <header class="site-header">
     <div class="site-header-inner">
       <a class="brand" href="/test" lang="en" dir="ltr">
-        <span class="brand-mark" aria-hidden="true"><i class="icon scan-icon"></i></span>
+        <span class="brand-mark" aria-hidden="true"><i class="icon card-icon"></i></span>
         IDVerify
       </a>
-      <a class="docs-link" href="/docs">توثيق <bdi lang="en">API</bdi><span aria-hidden="true">↗</span></a>
+      <button class="language-toggle" id="language-toggle" type="button" lang="en" dir="ltr" hidden>English</button>
     </div>
   </header>
   <main>
     <section class="hero" aria-labelledby="heading">
       <div class="hero-copy">
-        <h1 id="heading">التحقق من <span>الوجه</span></h1>
-        <p>التقط أو ارفع صورة للبطاقة وصورة سيلفي، ثم قارن الوجه في الصورتين.</p>
+        <h1 id="heading"><span data-i18n="heroHeading">التحقق من</span> <span data-i18n="heroAccent">الوجه</span></h1>
+        <p data-i18n="heroIntro">التقط أو ارفع صورة للبطاقة وصورة سيلفي، ثم قارن الوجه في الصورتين.</p>
       </div>
       <div class="hero-art-slot" aria-hidden="true">
         <div class="hero-art">
@@ -42,17 +42,17 @@
     </section>
     <form id="verification-form" action="/verify" method="post" enctype="multipart/form-data">
       <div class="section-heading">
-        <h2>صور التحقق</h2>
-        <p id="photo-limits"><bdi lang="en">JPEG</bdi> أو <bdi lang="en">PNG</bdi> · حتى <bdi>10 MiB</bdi> لكل صورة</p>
+        <h2 data-i18n="photoHeading">صور التحقق</h2>
+        <p id="photo-limits"><bdi lang="en">JPEG</bdi> <span data-i18n="or">أو</span> <bdi lang="en">PNG</bdi><span id="photo-limit" hidden> · <span data-i18n="upTo">حتى</span> <bdi id="photo-limit-value" lang="en"></bdi> <span data-i18n="perPhoto">لكل صورة</span></span></p>
       </div>
-      <p id="photo-disclosure">تُرسل الصور إلى خدمة التحقق فور اختيارها أو التقاطها للفحص، وقد تُحفظ قصاصات الوجه للمراجعة.</p>
+      <p id="photo-disclosure"><span data-i18n="photoDisclosure">تُرسل كل صورة إلى خدمة التحقق فور اختيارها أو التقاطها.</span> <span id="retention-disclosure" data-i18n="retentionDisclosure">قد تُحفظ قصاصات الوجه للمراجعة.</span></p>
       <div class="uploads">
         <section class="upload" aria-labelledby="id_image-title">
           <div class="upload-heading">
             <span class="upload-icon" aria-hidden="true"><i class="icon card-icon"></i></span>
             <div>
-              <h3 id="id_image-title">صورة البطاقة</h3>
-              <p id="id_image-guide">صوّر الوجه الأمامي وخلّي الحواف الأربع ظاهرة.</p>
+              <h3 id="id_image-title" data-i18n="idTitle">صورة البطاقة</h3>
+              <p id="id_image-guide" data-i18n="idGuide">صوّر الوجه الأمامي وخلّي الحواف الأربع ظاهرة.</p>
             </div>
           </div>
           <div class="capture-stage">
@@ -64,13 +64,13 @@
                 </div>
               </div>
             </div>
-            <img id="id_image-preview" alt="معاينة صورة البطاقة" hidden>
+            <img id="id_image-preview" data-i18n-alt="idPreview" alt="معاينة صورة البطاقة" hidden>
           </div>
           <div class="photo-controls">
-            <button class="camera-button" type="button" data-camera="id_image" data-facing="environment" data-heading="صوّر البطاقة" aria-label="تصوير البطاقة بالكاميرا" aria-describedby="id_image-guide photo-disclosure" aria-haspopup="dialog"><i class="icon camera-icon" aria-hidden="true"></i> الكاميرا</button>
+            <button class="camera-button" type="button" data-camera="id_image" data-facing="environment" data-i18n-heading="idCameraTitle" data-heading="صوّر البطاقة" data-i18n-label="idCameraLabel" aria-label="تصوير البطاقة بالكاميرا" aria-describedby="id_image-guide photo-disclosure" aria-haspopup="dialog"><i class="icon camera-icon" aria-hidden="true"></i><span data-i18n="camera">الكاميرا</span></button>
             <div class="file-control">
-              <input id="id_image" type="file" name="id_image" accept="image/jpeg,image/png" aria-describedby="photo-disclosure photo-limits id_image-check" required>
-              <label for="id_image"><i class="icon upload-arrow" aria-hidden="true"></i> رفع صورة<span class="sr-only"> البطاقة</span></label>
+              <input id="id_image" data-i18n-label="idUploadLabel" aria-label="رفع صورة البطاقة" type="file" name="id_image" accept="image/jpeg,image/png" aria-describedby="photo-disclosure photo-limits id_image-check" required>
+              <label for="id_image"><i class="icon upload-arrow" aria-hidden="true"></i><span data-i18n="upload">رفع صورة</span></label>
             </div>
           </div>
           <p id="id_image-check" class="capture-check" aria-live="polite" aria-atomic="true"></p>
@@ -79,8 +79,8 @@
           <div class="upload-heading">
             <span class="upload-icon" aria-hidden="true"><i class="icon face-icon"></i></span>
             <div>
-              <h3 id="selfie_image-title">صورة السيلفي</h3>
-              <p id="selfie_image-guide">واجه الكاميرا مباشرة في إضاءة واضحة.</p>
+              <h3 id="selfie_image-title" data-i18n="selfieTitle">صورة السيلفي</h3>
+              <p id="selfie_image-guide" data-i18n="selfieGuide">واجه الكاميرا مباشرة في إضاءة واضحة.</p>
             </div>
           </div>
           <div class="capture-stage">
@@ -89,13 +89,13 @@
                 <span class="sample-portrait portrait"></span>
               </div>
             </div>
-            <img id="selfie_image-preview" alt="معاينة صورة السيلفي" hidden>
+            <img id="selfie_image-preview" data-i18n-alt="selfiePreview" alt="معاينة صورة السيلفي" hidden>
           </div>
           <div class="photo-controls">
-            <button class="camera-button" type="button" data-camera="selfie_image" data-facing="user" data-heading="التقط سيلفي" aria-label="التقاط السيلفي بالكاميرا" aria-describedby="selfie_image-guide photo-disclosure" aria-haspopup="dialog"><i class="icon camera-icon" aria-hidden="true"></i> الكاميرا</button>
+            <button class="camera-button" type="button" data-camera="selfie_image" data-facing="user" data-i18n-heading="selfieCameraTitle" data-heading="التقط سيلفي" data-i18n-label="selfieCameraLabel" aria-label="التقاط السيلفي بالكاميرا" aria-describedby="selfie_image-guide photo-disclosure" aria-haspopup="dialog"><i class="icon camera-icon" aria-hidden="true"></i><span data-i18n="camera">الكاميرا</span></button>
             <div class="file-control">
-              <input id="selfie_image" type="file" name="selfie_image" accept="image/jpeg,image/png" aria-describedby="photo-disclosure photo-limits selfie_image-check" required>
-              <label for="selfie_image"><i class="icon upload-arrow" aria-hidden="true"></i> رفع صورة<span class="sr-only"> السيلفي</span></label>
+              <input id="selfie_image" data-i18n-label="selfieUploadLabel" aria-label="رفع صورة السيلفي" type="file" name="selfie_image" accept="image/jpeg,image/png" aria-describedby="photo-disclosure photo-limits selfie_image-check" required>
+              <label for="selfie_image"><i class="icon upload-arrow" aria-hidden="true"></i><span data-i18n="upload">رفع صورة</span></label>
             </div>
           </div>
           <p id="selfie_image-check" class="capture-check" aria-live="polite" aria-atomic="true"></p>
@@ -106,7 +106,7 @@
           <span class="readiness-mark" aria-hidden="true"></span>
           <p id="readiness">أضف الصورتين لبدء المقارنة</p>
         </div>
-        <button class="compare-button" type="submit" aria-describedby="readiness" disabled>قارن الصورتين <span aria-hidden="true">←</span></button>
+        <button class="compare-button" type="submit" aria-describedby="readiness" disabled><span data-i18n="compare">قارن الصورتين</span><span class="compare-arrow" aria-hidden="true">→</span></button>
       </div>
     </form>
     <p id="status" role="status" aria-atomic="true"></p>
@@ -118,25 +118,25 @@
           <p id="result-message"></p>
         </div>
       </div>
-      <p id="similarity" hidden>درجة التشابه <bdi id="similarity-value"></bdi></p>
+      <p id="similarity" hidden><span data-i18n="similarity">درجة التشابه</span> <bdi id="similarity-value"></bdi></p>
       <details>
-        <summary>تفاصيل النتيجة</summary>
-        <p id="audit-reference" hidden>رقم سجل المراجعة <bdi id="audit-value"></bdi></p>
+        <summary data-i18n="resultDetails">تفاصيل النتيجة</summary>
+        <p id="audit-reference" hidden><span data-i18n="auditReference">رقم سجل المراجعة</span> <bdi id="audit-value"></bdi></p>
         <pre id="payload" dir="ltr"></pre>
       </details>
     </section>
     <details id="capture-diagnostics" class="capture-diagnostics" hidden>
-      <summary>مراجع فحص الصور</summary>
+      <summary data-i18n="captureDiagnostics">مراجع فحص الصور</summary>
       <dl>
-        <div id="id_image-audit" hidden><dt>البطاقة</dt><dd><bdi></bdi></dd></div>
-        <div id="selfie_image-audit" hidden><dt>السيلفي</dt><dd><bdi></bdi></dd></div>
+        <div id="id_image-audit" hidden><dt data-i18n="idReference">البطاقة</dt><dd><bdi></bdi></dd></div>
+        <div id="selfie_image-audit" hidden><dt data-i18n="selfieReference">السيلفي</dt><dd><bdi></bdi></dd></div>
       </dl>
     </details>
   </main>
   <dialog id="camera" aria-labelledby="camera-title">
     <div class="camera-header">
       <h2 id="camera-title"></h2>
-      <form method="dialog"><button class="close-camera" aria-label="إغلاق الكاميرا">×</button></form>
+      <form method="dialog"><button class="close-camera" data-i18n-label="closeCamera" aria-label="إغلاق الكاميرا">×</button></form>
     </div>
     <div class="camera-view">
       <video autoplay playsinline muted></video>
@@ -144,8 +144,8 @@
     </div>
     <p id="camera-status" role="status"></p>
     <div class="camera-actions">
-      <button type="button" id="take-photo" class="camera-button" disabled><i class="icon camera-icon" aria-hidden="true"></i> التقط الصورة</button>
-      <form method="dialog"><button class="cancel-camera">إلغاء</button></form>
+      <button type="button" id="take-photo" class="camera-button" disabled><i class="icon camera-icon" aria-hidden="true"></i><span data-i18n="takePhoto">التقط الصورة</span></button>
+      <form method="dialog"><button class="cancel-camera" data-i18n="cancel">إلغاء</button></form>
     </div>
   </dialog>
 </body>

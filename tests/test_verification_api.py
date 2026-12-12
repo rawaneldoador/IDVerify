@@ -6,9 +6,9 @@ from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 
-from app.api.uploads import MAX_IMAGE_BYTES
-from app.infrastructure.verification import DEFAULT_AUDIT_DIR, load_verifier
+from app.infrastructure.verification import load_verifier
 from app.main import app
+from app.settings import DEFAULT_AUDIT_DIR, HOSTED_MAX_IMAGE_BYTES, MAX_IMAGE_BYTES, max_request_bytes
 
 
 VERIFICATION_RESULT = {
@@ -63,6 +63,36 @@ class VerificationAPITest(TestCase):
                 self.assertEqual(client.get(f"/test-assets/{asset}").status_code, 200)
             self.assertNotIn("/test", client.get("/openapi.json").json()["paths"])
 
+    def test_page_config_reports_local_limits_and_audit_preferences(self):
+        with patch.dict(os.environ, {"VERCEL": "", "IDVERIFY_AUDIT_DIR": ""}), TestClient(app) as client:
+            response = client.get("/test-config")
+        self.assertEqual(response.headers["Cache-Control"], "no-store")
+        self.assertEqual(response.json(), {
+            "max_image_bytes": MAX_IMAGE_BYTES,
+            "hosted": False,
+            "audit_enabled": False,
+        })
+
+    def test_hosted_limits_fit_a_pair_and_reject_oversized_files(self):
+        image = b"x" * HOSTED_MAX_IMAGE_BYTES
+        files = {
+            "id_image": ("id.png", image, "image/png"),
+            "selfie_image": ("selfie.png", image, "image/png"),
+        }
+        with patch.dict(os.environ, {"VERCEL": "1", "VERCEL_ENV": "preview"}), TestClient(app) as client:
+            self.assertEqual(client.get("/test-config").json(), {
+                "max_image_bytes": HOSTED_MAX_IMAGE_BYTES,
+                "hosted": True,
+                "audit_enabled": False,
+            })
+            self.assertLess(max_request_bytes(), 4_500_000)
+            self.assertEqual(client.post("/verify", files=files).status_code, 200)
+            files["selfie_image"] = ("selfie.png", image + b"x", "image/png")
+            response = client.post("/verify", files=files)
+            self.assertEqual(response.status_code, 413)
+            self.assertIn("2 MiB", response.json()["detail"])
+        self.verifier.verify.assert_called_once_with(image, image)
+
     def test_verify_passes_both_images_to_the_model(self):
         with TestClient(app) as client:
             response = client.post("/verify", files=self.files)
@@ -115,6 +145,22 @@ class VerificationAPITest(TestCase):
                 self.assertEqual(load_verifier().audit.directory, custom)
                 os.environ["IDVERIFY_AUDIT_DIR"] = ""
                 self.assertIsNone(load_verifier().audit)
+
+    def test_deploy_marker_disables_audit_even_with_a_custom_log_directory(self):
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            marker = directory / "vercel-runtime"
+            for name in ("det_10g.onnx", "w600k_r50.onnx"):
+                (directory / name).touch()
+            marker.touch()
+            with (
+                patch("app.infrastructure.verification.WEIGHTS", directory),
+                patch("app.infrastructure.verification.load_models", return_value=(Mock(), Mock())),
+                patch("app.settings.HOSTED_MARKER", marker),
+                patch.dict(os.environ, {"VERCEL": "", "IDVERIFY_AUDIT_DIR": str(directory / "logs")}),
+            ):
+                self.assertIsNone(load_verifier().audit)
+                self.assertEqual(max_request_bytes(), 2 * HOSTED_MAX_IMAGE_BYTES + 64 * 1024)
 
     def test_verify_limits_the_total_multipart_body(self):
         image = b"x" * MAX_IMAGE_BYTES
