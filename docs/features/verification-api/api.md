@@ -109,6 +109,11 @@ The repository's Vercel configuration targets FastAPI. Its build step fetches
 the inference weights from the upstream release and verifies their SHA-256
 hashes before packaging them with the function.
 
+The model bundle requires Fluid compute with Large Functions support. The
+local Vercel Python build produced a function of approximately 567 MB.
+For an existing project, check its Large Functions setting before deploying.
+[Vercel function limits](https://vercel.com/docs/functions/limitations#large-functions-beta)
+
 After deployment, open `/health` to check that the two models loaded and
 `/test-config` to confirm the 2 MiB upload limit and disabled audit storage.
 Use the HTTPS homepage to test an ID photo and selfie together.

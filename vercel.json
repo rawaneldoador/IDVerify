@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
   "framework": "fastapi",
-  "installCommand": "uv pip sync requirements-vercel.txt",
   "buildCommand": "python scripts/prepare_vercel_models.py",
   "functions": {
     "app/main.py": {
