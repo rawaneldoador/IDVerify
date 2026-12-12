@@ -27,7 +27,8 @@ button:disabled { opacity: .65; cursor: progress; }
 button[type="submit"]:disabled { cursor: not-allowed; }
 .capture-check { margin: 0; font-size: .875rem; }
 .capture-check:empty { display: none; }
-.capture-audit { display: block; overflow-wrap: anywhere; }
+.capture-audit { display: block; }
+.capture-audit, #audit-reference { overflow-wrap: anywhere; }
 .capture-check[data-state="valid"] { color: var(--accent); }
 .capture-check[data-state="invalid"] { color: #963629; }
 .secondary { color: var(--accent); background: #e9f1e8; font-size: .9rem; }
