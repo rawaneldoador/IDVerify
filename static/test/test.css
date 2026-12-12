@@ -49,7 +49,7 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
   letter-spacing: -.055em;
   text-decoration: none;
 }
-.brand-mark, .upload-icon {
+.upload-icon {
   display: grid;
   place-items: center;
   flex: none;
@@ -57,8 +57,6 @@ button, a, summary { -webkit-tap-highlight-color: transparent; }
   height: 2.5rem;
   border-radius: .75rem;
 }
-.brand-mark { color: var(--mint); background: var(--ink); }
-.brand-mark .card-icon { transform: scale(1.25); }
 .language-toggle {
   display: inline-flex;
   align-items: center;
@@ -657,13 +655,14 @@ dialog h2 { font-size: 1.2rem; }
   width: min(74%, 18rem, 70dvh);
   aspect-ratio: 1.58;
 }
-#camera[data-facing="user"] .camera-guide {
+#camera[data-field="selfie_image"] .camera-guide {
   width: min(45%, 9rem, 36dvh);
   aspect-ratio: .78;
 }
 #camera-status { margin-top: .7rem; color: var(--muted); font-size: .9rem; }
 #camera-status:empty { display: none; }
 .camera-actions { margin-top: .75rem; }
+#switch-camera { width: 100%; margin-top: .75rem; }
 .camera-actions button { width: 100%; }
 .close-camera {
   display: grid;

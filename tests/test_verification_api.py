@@ -59,7 +59,10 @@ class VerificationAPITest(TestCase):
             self.assertIn('name="selfie_image"', page.text)
             self.assertIn('data-camera="id_image"', page.text)
             self.assertIn('data-camera="selfie_image"', page.text)
-            for asset in ("test.js", "test.css", "camera.js"):
+            self.assertNotIn('class="brand-mark"', page.text)
+            self.assertIn('id="switch-camera"', page.text)
+            self.assertIn('rel="icon"', page.text)
+            for asset in ("test.js", "test.css", "camera.js", "favicon.png", "apple-touch-icon.png"):
                 self.assertEqual(client.get(f"/test-assets/{asset}").status_code, 200)
             self.assertNotIn("/test", client.get("/openapi.json").json()["paths"])
 
