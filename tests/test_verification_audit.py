@@ -1,4 +1,5 @@
 import json
+from datetime import datetime, timezone
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest import TestCase
@@ -20,6 +21,7 @@ class VerificationAuditTest(TestCase):
 
             audit_id = store.write_capture("id", result, 14.2)
             self.assertIsNotNone(audit_id)
+            self.assertTrue(audit_id.startswith("capture-"))
             case = directory / audit_id
             metadata = json.loads((case / "result.json").read_text())
             self.assertEqual(metadata["event"], "capture_check")
@@ -54,6 +56,31 @@ class VerificationAuditTest(TestCase):
             self.assertEqual({file.name for file in case.iterdir()}, {"id_face.png", "result.json"})
             self.assertEqual(case.stat().st_mode & 0o777, 0o700)
             self.assertEqual((case / "id_face.png").stat().st_mode & 0o777, 0o600)
+
+    def test_pairs_in_the_same_second_have_distinct_dated_directories(self):
+        instant = datetime(2026, 12, 12, 0, 10, 5, tzinfo=timezone.utc)
+        expected_prefix = instant.astimezone().strftime("%Y-%m-%d_%H-%M-%S_")
+        face = np.full((112, 112, 3), 120, dtype=np.uint8)
+        result = {"decision": "match", "similarity": 0.82, "reasons": []}
+        with TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            store = LocalVerificationAudit(directory, "detector", "recognizer")
+            with patch("app.infrastructure.verification_audit.datetime") as clock:
+                clock.now.return_value = instant
+                first = store.write(result, face, face, 12.1)
+                second = store.write(result, face, face, 12.5)
+
+            self.assertNotEqual(first, second)
+            for audit_id in (first, second):
+                self.assertTrue(audit_id.startswith(expected_prefix))
+                case = directory / audit_id
+                metadata = json.loads((case / "result.json").read_text())
+                self.assertEqual(metadata["audit_id"], audit_id)
+                self.assertEqual(metadata["created_at"], instant.isoformat())
+                self.assertEqual(
+                    {file.name for file in case.iterdir()},
+                    {"id_face.png", "selfie_face.png", "result.json"},
+                )
 
     def test_failed_write_leaves_no_partial_case(self):
         with TemporaryDirectory() as temporary:

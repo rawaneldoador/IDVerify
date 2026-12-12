@@ -51,7 +51,11 @@ class LocalVerificationAudit:
         face_images: tuple[tuple[str, np.ndarray | None], ...],
         details: dict[str, str | float],
     ) -> str | None:
-        audit_id = uuid4().hex
+        created_at = datetime.now(timezone.utc)
+        timestamp = created_at.astimezone().strftime("%Y-%m-%d_%H-%M-%S")
+        audit_id = f"{timestamp}_{uuid4().hex}"
+        if details["event"] == "capture_check":
+            audit_id = f"capture-{audit_id}"
         try:
             self.directory.mkdir(mode=0o700, parents=True, exist_ok=True)
             with TemporaryDirectory(prefix=".pending-", dir=self.directory) as temp:
@@ -69,7 +73,7 @@ class LocalVerificationAudit:
                 metadata = {
                     "schema_version": 1,
                     "audit_id": audit_id,
-                    "created_at": datetime.now(timezone.utc).isoformat(),
+                    "created_at": created_at.isoformat(),
                     "models": self.models,
                     **details,
                     "crops": crops,

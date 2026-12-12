@@ -28,17 +28,22 @@ and security-feature verification need separate checks.
 
 ## Local review
 
-Set `IDVERIFY_AUDIT_DIR` to a directory outside the checkout and restart
-the server to enable review records.
+The API saves review records in `logs/` at the project root by default.
+Git ignores this directory. Set `IDVERIFY_AUDIT_DIR` before starting the
+server to use a different directory, or set it to an empty string to
+disable local audit logging.
 
 ```bash
-IDVERIFY_AUDIT_DIR="$HOME/.local/state/idverify/verification-audit" \
-  python -m uvicorn app.main:app --host 127.0.0.1 --port 8011
-python scripts/review_verification_audit.py "$HOME/.local/state/idverify/verification-audit"
+python -m uvicorn app.main:app --host 127.0.0.1 --port 8011
+python scripts/review_verification_audit.py logs
 ```
 
 Use the `audit_id` shown beside a photo or a comparison result to open
-its case directory. A capture check writes `result.json` with the
+its case directory. Each comparison directory is named
+`YYYY-MM-DD_HH-MM-SS_<unique-id>` using the server's local time at
+the end of processing. The unique suffix keeps attempts made in the
+same second separate. A capture check directory starts with `capture-`
+and contains a `result.json` with the
 capture role, validity, quality measurements, retake reasons, and
 processing time. A comparison writes the model names, decision,
 similarity, thresholds, quality measurements, and verification time.
