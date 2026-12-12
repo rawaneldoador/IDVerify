@@ -6,6 +6,7 @@ from app.api.deps import require_verifier
 from app.api.uploads import read_image
 from app.schemas.verification import CaptureCheckResponse, VerificationResponse
 from app.services.verification import CaptureKind
+from app.settings import MIB, max_image_bytes
 
 
 router = APIRouter()
@@ -26,7 +27,7 @@ def check_capture(
     response_model_exclude_unset=True,
     responses={
         400: {"description": "Empty upload"},
-        413: {"description": "Image exceeds 10 MiB"},
+        413: {"description": f"Image exceeds {max_image_bytes() // MIB} MiB"},
         415: {"description": "Unsupported image type"},
         503: {"description": "Verification model is unavailable"},
     },

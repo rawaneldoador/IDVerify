@@ -36,7 +36,8 @@ const english = {
   cancel: "Cancel",
 };
 
-const defaultConfig = Object.freeze({ max_image_bytes: 10 * 1024 * 1024, hosted: false, audit_enabled: true });
+// If configuration is unreachable, keep uploads within both environments' limits.
+const defaultConfig = Object.freeze({ max_image_bytes: 2 * 1024 * 1024, audit_enabled: true });
 
 async function loadConfig() {
   const controller = new AbortController();

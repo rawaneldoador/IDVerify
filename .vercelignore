@@ -1,0 +1,11 @@
+/*
+!/.python-version
+!/.vercelignore
+!/app/
+!/requirements.txt
+!/requirements-vercel.txt
+!/scripts/
+/scripts/*
+!/scripts/prepare_vercel_models.py
+!/static/
+!/vercel.json

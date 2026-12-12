@@ -4,7 +4,8 @@
 
 `POST /verify` compares the face in an ID card photo with a selfie. Send a
 `multipart/form-data` request with two file fields, `id_image` and
-`selfie_image`. Both accept JPEG and PNG uploads up to 10 MiB each. The
+`selfie_image`. Both accept JPEG and PNG uploads up to 10 MiB each locally
+and 2 MiB each on Vercel. The
 response includes the model's decision, similarity, thresholds, quality
 metrics, and reasons.
 
@@ -38,8 +39,11 @@ python weights/download_weights.py
 python -m uvicorn app.main:app
 ```
 
-Open `http://127.0.0.1:8000/` for the Arabic verification interface. The
-existing `/test` URL opens the same page. Use `/docs` for Swagger UI.
+Open `http://127.0.0.1:8000/` for the verification interface. The existing
+`/test` URL opens the same page. Arabic is the default. Use **English** or
+**العربية** in the header to switch languages during a verification. The
+browser remembers the choice when local storage is available. Swagger UI
+is available at `/docs`.
 
 For each field, upload a picture or open the camera. The page requests the
 rear camera for the card and the front camera for the selfie when the device
@@ -96,3 +100,15 @@ for the full-verifier benchmark and the CPU thread setting.
 
 See [capture validation and local audit](capture-validation.md) for the
 document checks, retake guidance, and report commands.
+
+## Deploy on Vercel
+
+Import the existing GitHub repository `rawaneldoador/IDVerify` and select
+`dev` as the production branch. Set the root directory to the repository root.
+The repository's Vercel configuration targets FastAPI. Its build step fetches
+the inference weights from the upstream release and verifies their SHA-256
+hashes before packaging them with the function.
+
+After deployment, open `/health` to check that the two models loaded and
+`/test-config` to confirm the 2 MiB upload limit and disabled audit storage.
+Use the HTTPS homepage to test an ID photo and selfie together.

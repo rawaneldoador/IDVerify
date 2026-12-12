@@ -3,3 +3,4 @@
 __pycache__/
 /weights/*.onnx
 /weights/buffalo_l.zip
+/weights/vercel-runtime
