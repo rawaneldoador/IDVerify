@@ -48,6 +48,10 @@ is available at `/docs`.
 For each field, upload a picture or open the camera. The page requests the
 rear camera for the card and the front camera for the selfie when the device
 offers them. The shutter becomes available once the preview has a live frame.
+Use **Switch front / back camera** in the camera dialog to change the lens.
+The previous stream is released before the other camera is requested.
+If the other lens is unavailable, the dialog restores the previous camera
+and shows a message. Switching can be retried from the same dialog.
 Capturing, closing the camera, or leaving the page releases the stream.
 If camera access fails, close the dialog and choose a saved JPEG or PNG.
 When testing on a phone, open the site over HTTPS. Localhost also works for

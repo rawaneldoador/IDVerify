@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { setImmediate } from "node:timers/promises";
 import { cameraCapture } from "../static/test/camera.js";
 
 const jpeg = new Blob(["frame"], { type: "image/jpeg" });
@@ -10,11 +11,12 @@ function deferred() {
   return { promise, resolve };
 }
 
-function makeStream() {
+function makeStream(settings = {}) {
   const track = Object.assign(new EventTarget(), {
     readyState: "live",
     muted: false,
     stopCalls: 0,
+    getSettings: () => settings,
     stop() {
       this.stopCalls++;
       this.readyState = "ended";
@@ -36,7 +38,8 @@ function setup(t, getLanguage) {
   const title = { textContent: "" };
   const status = { textContent: "" };
   const button = Object.assign(new EventTarget(), { disabled: true });
-  const elements = { video, h2: title, "#camera-status": status, "#take-photo": button };
+  const switchButton = Object.assign(new EventTarget(), { disabled: true });
+  const elements = { video, h2: title, "#camera-status": status, "#take-photo": button, "#switch-camera": switchButton };
   const dialog = Object.assign(new EventTarget(), {
     open: false,
     dataset: {},
@@ -84,16 +87,21 @@ function setup(t, getLanguage) {
   const openCamera = cameraCapture(dialog, (...args) => captures.push(args), getLanguage);
   t.after(() => dialog.close());
 
+  function showFrame() {
+    video.readyState = 2;
+    video.dispatchEvent(new Event("loadeddata"));
+  }
+
   return {
-    document, window, navigator, stream, requests, title, status, button, dialog, canvas, drawings,
-    encodes, captures, video, openCamera,
+    document, window, navigator, stream, requests, title, status, button, switchButton, dialog, canvas,
+    drawings, encodes, captures, video, openCamera, showFrame,
     openReady: async () => {
       await openCamera("id_image", "environment", "ID");
-      video.readyState = 2;
-      video.dispatchEvent(new Event("loadeddata"));
+      showFrame();
       assert.equal(button.disabled, false);
     },
     click: () => button.dispatchEvent(new Event("click")),
+    switchCamera: () => switchButton.dispatchEvent(new Event("click")),
   };
 }
 
@@ -315,4 +323,133 @@ test("retranslates camera status and heading without making another camera reque
   assert.equal(camera.requests.length, 1);
   assert.equal(camera.video.srcObject, camera.stream);
   assert.equal(camera.button.disabled, false);
+});
+
+test("switches from the reported facing, releases the old stream first and captures once for the same field", async (t) => {
+  const camera = setup(t, () => "en");
+  const front = makeStream({ facingMode: "user", deviceId: "front" });
+  const back = makeStream({ facingMode: "environment", deviceId: "back" });
+  const pending = deferred();
+  camera.navigator.mediaDevices.getUserMedia = async ({ video }) => {
+    camera.requests.push(video.facingMode);
+    if (video.facingMode.ideal) return front;
+    assert.equal(front.track.stopCalls, 1);
+    assert.equal(camera.video.srcObject, null);
+    camera.video.readyState = 1;
+    return pending.promise;
+  };
+
+  await camera.openReady();
+  assert.equal(camera.dialog.dataset.facing, "user");
+  camera.switchCamera();
+  camera.switchCamera();
+  camera.click();
+  assert.deepEqual(camera.requests, [{ ideal: "environment" }, { exact: "environment" }]);
+  assert.equal(camera.status.textContent, "Switching cameras…");
+  assert.equal(camera.button.disabled, true);
+  assert.equal(camera.switchButton.disabled, true);
+  assert.equal(camera.drawings.length, 0);
+
+  pending.resolve(back);
+  await setImmediate();
+  assert.equal(camera.button.disabled, true);
+  assert.equal(camera.switchButton.disabled, true);
+  camera.showFrame();
+  assert.equal(camera.video.srcObject, back);
+  assert.equal(camera.dialog.dataset.facing, "environment");
+  assert.equal(camera.dialog.dataset.field, "id_image");
+  assert.equal(camera.title.textContent, "ID");
+  assert.equal(camera.switchButton.disabled, false);
+
+  camera.click();
+  camera.switchCamera();
+  camera.click();
+  assert.equal(camera.switchButton.disabled, true);
+  assert.equal(camera.requests.length, 2);
+  assert.equal(camera.encodes.length, 1);
+  camera.encodes[0].callback(jpeg);
+  assert.equal(camera.captures[0][0], "id_image");
+  assert.equal(camera.captures.length, 1);
+  assert.equal(back.track.stopCalls, 1);
+});
+
+test("releases a switched stream that resolves after the dialog has closed and reopened", async (t) => {
+  const camera = setup(t);
+  await camera.openReady();
+  const pending = deferred();
+  const stale = makeStream();
+  const replacement = makeStream();
+  camera.navigator.mediaDevices.getUserMedia = () => pending.promise;
+  camera.switchCamera();
+  camera.dialog.close();
+  camera.navigator.mediaDevices.getUserMedia = async () => replacement;
+  await camera.openCamera("selfie_image", "user", "Selfie");
+
+  pending.resolve(stale);
+  await setImmediate();
+  assert.equal(camera.stream.track.stopCalls, 1);
+  assert.equal(stale.track.stopCalls, 1);
+  assert.equal(replacement.track.stopCalls, 0);
+  assert.equal(camera.video.srcObject, replacement);
+  assert.equal(camera.dialog.dataset.field, "selfie_image");
+});
+
+test("restores the available camera after an exact request fails and allows retry from the dialog", async (t) => {
+  const camera = setup(t, () => "en");
+  const settings = { facingMode: "user", deviceId: "front" };
+  const front = makeStream(settings);
+  const restored = makeStream(settings);
+  const back = makeStream({ facingMode: "environment", deviceId: "back" });
+  const requestResults = [
+    () => front,
+    () => { throw new DOMException("Missing rear camera", "OverconstrainedError"); },
+    () => restored,
+    () => back,
+  ];
+  camera.navigator.mediaDevices.getUserMedia = async ({ video }) => {
+    camera.requests.push(video);
+    return requestResults.shift()();
+  };
+  await camera.openCamera("selfie_image", "user", "Selfie");
+  camera.showFrame();
+
+  camera.switchCamera();
+  await setImmediate();
+  assert.deepEqual(camera.requests.map(({ facingMode }) => facingMode), [
+    { ideal: "user" }, { exact: "environment" }, { ideal: "user" },
+  ]);
+  assert.deepEqual(camera.requests[2].deviceId, { ideal: "front" });
+  assert.equal(camera.status.textContent, "Couldn’t switch cameras. You can still take a photo with the available camera.");
+  assert.equal(camera.video.srcObject, restored);
+  assert.equal(camera.dialog.dataset.facing, "user");
+  assert.equal(camera.dialog.open, true);
+  assert.equal(camera.button.disabled, false);
+  assert.equal(camera.switchButton.disabled, false);
+
+  camera.switchCamera();
+  await setImmediate();
+  assert.deepEqual(camera.requests[3].facingMode, { exact: "environment" });
+  assert.equal(restored.track.stopCalls, 1);
+  assert.equal(camera.video.srcObject, back);
+  assert.equal(camera.dialog.dataset.facing, "environment");
+  assert.equal(camera.dialog.dataset.field, "selfie_image");
+  assert.equal(camera.status.textContent, "");
+});
+
+test("does not treat the same device without facing settings as a successful switch", async (t) => {
+  const camera = setup(t, () => "en");
+  const settings = { deviceId: "camera" };
+  const first = makeStream(settings);
+  const same = makeStream(settings);
+  const restored = makeStream(settings);
+  const streams = [first, same, restored];
+  camera.navigator.mediaDevices.getUserMedia = async () => streams.shift();
+  await camera.openReady();
+  camera.switchCamera();
+  await setImmediate();
+
+  assert.equal(same.track.stopCalls, 1);
+  assert.equal(camera.video.srcObject, restored);
+  assert.equal(camera.dialog.dataset.facing, "environment");
+  assert.match(camera.status.textContent, /Couldn’t switch/);
 });
