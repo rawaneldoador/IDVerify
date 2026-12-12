@@ -1,4 +1,5 @@
 import { cameraCapture } from "./camera.js";
+import { getLanguage, uiConfig } from "./locale.js";
 
 const form = document.querySelector("#verification-form");
 const status = document.querySelector("#status");
@@ -10,42 +11,100 @@ const inputs = [...form.querySelectorAll('input[type="file"]')];
 const cameraButtons = [...form.querySelectorAll("[data-camera]")];
 const photos = new Map();
 const acceptedTypes = ["image/jpeg", "image/png"];
-const maxImageBytes = 10 * 1024 * 1024;
+const bytesPerMiB = 1024 * 1024;
 const captureTimeoutMs = 30_000;
 const comparisonTimeoutMs = 60_000;
 let comparing = false;
+let formStatus;
+let currentResult;
 const decisions = {
-  match: ["تطابق الوجهان", "وجد الفحص تطابقًا بين وجه البطاقة ووجه السيلفي."],
-  no_match: ["الوجهان غير متطابقين", "لم يجد الفحص تطابقًا بين وجه البطاقة ووجه السيلفي."],
-  unable_to_verify: ["تعذّر التحقق", "النتيجة غير حاسمة. جرّب صورتين أوضح."],
+  ar: {
+    match: ["تطابق الوجهان", "وجد الفحص تطابقًا بين وجه البطاقة ووجه السيلفي."],
+    no_match: ["الوجهان غير متطابقين", "لم يجد الفحص تطابقًا بين وجه البطاقة ووجه السيلفي."],
+    unable_to_verify: ["تعذّر التحقق", "النتيجة غير حاسمة. جرّب صورتين أوضح."],
+  },
+  en: {
+    match: ["Faces match", "The portrait on the ID matches the face in the selfie."],
+    no_match: ["Faces don’t match", "The portrait on the ID and the face in the selfie don’t match."],
+    unable_to_verify: ["Unable to verify", "The result is inconclusive. Try two clearer photos."],
+  },
 };
 const captureMessages = {
-  card_not_found: "ارفع صورة للوجه الأمامي للبطاقة، ويكون الوجه والكتابة واضحين. لو بتصوّرها، خلّي الحواف الأربع ظاهرة.",
-  card_too_small: "قرّب البطاقة مع إبقاء الحواف الأربع في الكادر.",
-  card_details_unclear: "خلّي تفاصيل البطاقة واضحة وبعيدة عن اللمعة، وثبّت الكاميرا.",
-  ambiguous_portrait: "صوّر بطاقة واحدة بوضوح من ناحية الصورة الشخصية.",
-  portrait_low_resolution: "قرّب البطاقة عشان صورة الوجه المطبوعة تبان أوضح.",
-  document_detected: "دي صورة بطاقة. الخانة دي محتاجة سيلفي لوجهك.",
-  same_as_id: "ارفع سيلفي مختلفة عن صورة البطاقة.",
-  no_face: "الوجه مش ظاهر بوضوح. جرّب صورة تانية.",
-  multiple_faces: "خلي وجهك لوحده في الكادر.",
-  face_clipped: "خلّي الوجه كامل جوّه الكادر.",
-  face_too_far: "قرّب من الكاميرا وخلي الوجه واضح.",
-  face_too_small: "قرّب الكاميرا عشان الوجه يبان بحجم كافي.",
-  blurry: "الصورة مهزوزة أو مش متظبطة. ثبّت الكاميرا وجرّب تاني.",
-  too_dark: "الإضاءة ضعيفة. صوّر في نور أوضح.",
-  too_bright: "الصورة ساطعة زيادة. غيّر زاوية الإضاءة.",
-  face_glare: "قلّل انعكاس الضوء على الوجه.",
-  low_contrast: "خلّي تفاصيل الوجه تبان في إضاءة متوازنة.",
-  face_not_frontal: "بص مباشرة للكاميرا.",
-  head_tilted: "خلّي راسك مستقيمة في الكادر.",
-  low_face_confidence: "ملامح الوجه مش واضحة كفاية. جرّب لقطة أوضح.",
-  alignment_failed: "خلّي العينين وباقي الملامح ظاهرة.",
-  image_too_small: "اختار صورة بدقة أعلى.",
-  image_dimensions_too_large: "أبعاد الصورة كبيرة جدًا. جرّب نسخة أصغر.",
-  unsupported_image_format: "اختار صورة JPEG أو PNG ثابتة.",
-  invalid_image: "الصورة غير قابلة للقراءة. اختار ملف تاني.",
+  card_not_found: ["ارفع صورة للوجه الأمامي للبطاقة، ويكون الوجه والكتابة واضحين. لو بتصوّرها، خلّي الحواف الأربع ظاهرة.", "Upload a photo of the front of your ID with a clear portrait and readable text. Keep all four edges visible."],
+  card_too_small: ["قرّب البطاقة مع إبقاء الحواف الأربع في الكادر.", "Move the ID closer while keeping all four edges in frame."],
+  card_details_unclear: ["خلّي تفاصيل البطاقة واضحة وبعيدة عن اللمعة، وثبّت الكاميرا.", "Keep the card details clear, avoid glare, and hold the camera steady."],
+  ambiguous_portrait: ["صوّر بطاقة واحدة بوضوح من ناحية الصورة الشخصية.", "Photograph the front of one ID so its portrait is clear."],
+  portrait_low_resolution: ["قرّب البطاقة عشان صورة الوجه المطبوعة تبان أوضح.", "Move the ID closer so the printed portrait is clearer."],
+  document_detected: ["دي صورة بطاقة. الخانة دي محتاجة سيلفي لوجهك.", "This looks like an ID photo. Take or upload a selfie that shows your face."],
+  same_as_id: ["ارفع سيلفي مختلفة عن صورة البطاقة.", "Use a different photo for your selfie."],
+  no_face: ["الوجه مش ظاهر بوضوح. جرّب صورة تانية.", "Your face isn’t clear in the photo. Try another photo."],
+  multiple_faces: ["خلي وجهك لوحده في الكادر.", "Keep only your face in the frame."],
+  face_clipped: ["خلّي الوجه كامل جوّه الكادر.", "Keep your whole face in the frame."],
+  face_too_far: ["قرّب من الكاميرا وخلي الوجه واضح.", "Move closer so your face is clear."],
+  face_too_small: ["قرّب الكاميرا عشان الوجه يبان بحجم كافي.", "Move the camera closer so your face fills more of the frame."],
+  blurry: ["الصورة مهزوزة أو مش متظبطة. ثبّت الكاميرا وجرّب تاني.", "The photo is blurry. Hold the camera steady and try again."],
+  too_dark: ["الإضاءة ضعيفة. صوّر في نور أوضح.", "The photo is too dark. Try brighter lighting."],
+  too_bright: ["الصورة ساطعة زيادة. غيّر زاوية الإضاءة.", "The photo is too bright. Change the angle of the light."],
+  face_glare: ["قلّل انعكاس الضوء على الوجه.", "Reduce glare on your face."],
+  low_contrast: ["خلّي تفاصيل الوجه تبان في إضاءة متوازنة.", "Use even lighting so your facial features are clear."],
+  face_not_frontal: ["بص مباشرة للكاميرا.", "Look directly at the camera."],
+  head_tilted: ["خلّي راسك مستقيمة في الكادر.", "Keep your head straight."],
+  low_face_confidence: ["ملامح الوجه مش واضحة كفاية. جرّب لقطة أوضح.", "Your facial features aren’t clear enough. Try a clearer photo."],
+  alignment_failed: ["خلّي العينين وباقي الملامح ظاهرة.", "Make sure your eyes and other facial features are visible."],
+  image_too_small: ["اختار صورة بدقة أعلى.", "Choose a higher-resolution photo."],
+  image_dimensions_too_large: ["أبعاد الصورة كبيرة جدًا. جرّب نسخة أصغر.", "The photo’s dimensions are too large. Try a smaller copy."],
+  unsupported_image_format: ["اختار صورة JPEG أو PNG ثابتة.", "Choose a still JPEG or PNG image."],
+  invalid_image: ["الصورة غير قابلة للقراءة. اختار ملف تاني.", "The image can’t be read. Choose another file."],
 };
+const messages = {
+  comparing: ["جاري مقارنة الصورتين…", "Comparing the photos…"],
+  checking: ["جاري فحص الصور…", "Checking the photos…"],
+  rejected: ["راجع ملاحظات الفحص لاستكمال المقارنة", "Review the photo feedback to continue"],
+  ready: ["الصورتان جاهزتان للمقارنة", "Both photos are ready to compare"],
+  addBoth: ["أضف الصورتين لبدء المقارنة", "Add both photos to compare them"],
+  addId: ["أضف صورة البطاقة", "Add an ID photo"],
+  addSelfie: ["أضف صورة السيلفي", "Add a selfie"],
+  checkingPhoto: ["جاري فحص الصورة…", "Checking the photo…"],
+  validPhoto: ["الصورة مناسبة للمقارنة.", "This photo is ready to compare."],
+  clearerPhoto: ["جرّب صورة أوضح.", "Try a clearer photo."],
+  captureUnavailable: ["خدمة الفحص غير جاهزة حاليًا. جرّب تاني بعد شوية.", "Photo checks are unavailable right now. Try again in a moment."],
+  captureFailed: ["فحص الصورة فشل. حاول ترفعها تاني.", "Couldn’t check the photo. Try uploading it again."],
+  captureTimedOut: ["فحص الصورة استغرق وقتًا طويلًا. حاول ترفعها تاني.", "The photo check took too long. Try uploading it again."],
+  captureNetworkError: ["الاتصال بخدمة الفحص فشل. حاول ترفع الصورة تاني.", "Couldn’t reach the photo check service. Try uploading your photo again."],
+  invalidPhoto: [
+    (limit) => `اختار صورة JPEG أو PNG بحجم لحد ${limit} MiB.`,
+    (limit) => `Choose a JPEG or PNG photo up to ${limit} MiB.`,
+  ],
+  grayZone: ["درجة التشابه غير كافية لاتخاذ قرار.", "The similarity score is inconclusive."],
+  invalidSimilarity: ["تعذّر حساب درجة التشابه. جرّب صورتين أوضح.", "Couldn’t calculate a similarity score. Try two clearer photos."],
+  emptyPhoto: ["فيه صورة فاضية.", "One of the photos is empty."],
+  tooLarge: [
+    (limit) => `حجم صورة واحدة أو الصورتين أكبر من الحد المسموح ${limit} MiB.`,
+    (limit) => `One or both photos exceed the ${limit} MiB file size limit.`,
+  ],
+  unsupportedFormat: ["صيغة واحدة من الصور غير مدعومة.", "One of the photos is in an unsupported format."],
+  missingPhoto: ["اتأكد إنك رفعت الصورتين.", "Make sure you’ve uploaded both photos."],
+  comparisonUnavailable: ["خدمة التحقق غير جاهزة حاليًا. جرّب تاني بعد شوية.", "Verification is unavailable right now. Try again in a moment."],
+  comparisonFailed: ["الطلب فشل. جرّب تاني.", "Couldn’t compare the photos. Try again."],
+  comparisonTimedOut: ["المقارنة استغرقت وقتًا طويلًا. اضغط على زر المقارنة للمحاولة تاني.", "The comparison took too long. Select Compare photos to try again."],
+  comparisonNetworkError: ["تعذّر الاتصال بخدمة التحقق. جرّب تاني.", "Couldn’t reach the verification service. Try again."],
+};
+const comparisonErrors = {
+  400: "emptyPhoto",
+  413: "tooLarge",
+  415: "unsupportedFormat",
+  422: "missingPhoto",
+  503: "comparisonUnavailable",
+};
+
+function localize(options, detail) {
+  const text = options?.[getLanguage() === "en" ? 1 : 0];
+  return typeof text === "function" ? text(detail) : text ?? "";
+}
+
+function photoKind(input) {
+  return input.name === "id_image" ? "id" : "selfie";
+}
 
 function updateReadiness() {
   const allValid = inputs.every((input) => photos.get(input.name)?.valid);
@@ -55,21 +114,43 @@ function updateReadiness() {
 
   button.disabled = comparing || !allValid;
   readiness.parentElement.classList.toggle("ready", allValid && !comparing);
-  const message = comparing ? "جاري مقارنة الصورتين…"
-    : checking ? "جاري فحص الصور…"
-    : rejected ? "راجع ملاحظات الفحص لاستكمال المقارنة"
-    : allValid ? "الصورتان جاهزتان للمقارنة"
-    : photos.size === 0 ? "أضف الصورتين لبدء المقارنة"
-    : missing.name === "id_image" ? "أضف صورة البطاقة"
-    : "أضف صورة السيلفي";
+  const key = comparing ? "comparing"
+    : checking ? "checking"
+    : rejected ? "rejected"
+    : allValid ? "ready"
+    : photos.size === 0 ? "addBoth"
+    : missing?.name === "id_image" ? "addId"
+    : "addSelfie";
+  const message = localize(messages[key]);
   if (readiness.textContent !== message) readiness.textContent = message;
 }
 
-function showCheck(input, state, message) {
+function renderCheck(input) {
+  const checkState = photos.get(input.name)?.check;
+  if (!checkState) return;
+  const { state, key, detail } = checkState;
+  const message = key === "captureReasons"
+    ? explain(detail, photoKind(input)) || localize(messages.clearerPhoto)
+    : localize(messages[key], detail);
   const check = document.getElementById(`${input.name}-check`);
   check.dataset.state = state;
-  check.textContent = message;
+  if (check.textContent !== message) check.textContent = message;
   input.setAttribute("aria-invalid", String(state === "invalid"));
+}
+
+function showCheck(input, state, key, detail) {
+  photos.get(input.name).check = { state, key, detail };
+  renderCheck(input);
+}
+
+function renderStatus() {
+  const message = formStatus ? localize(messages[formStatus.key], formStatus.detail) : "";
+  if (status.textContent !== message) status.textContent = message;
+}
+
+function showStatus(key, detail) {
+  formStatus = key ? { key, detail } : undefined;
+  renderStatus();
 }
 
 function showCaptureAudit(input, auditId) {
@@ -86,15 +167,15 @@ function explain(reasons, kind) {
     .filter((reason) => reason.startsWith(`${kind}_`))
     .map((reason) => reason.slice(kind.length + 1));
   return [...new Set([...priority.filter((code) => codes.includes(code)), ...codes])]
-    .slice(0, 2).map((code) => captureMessages[code] ?? "جرّب صورة أوضح.").join(" ");
+    .slice(0, 2)
+    .map((code) => localize(captureMessages[code]) || localize(messages.clearerPhoto))
+    .join(" ");
 }
 
 async function validatePhoto(input, photo) {
-  const kind = input.name === "id_image" ? "id" : "selfie";
+  const kind = photoKind(input);
   const data = new FormData();
   data.set("image", photo.file);
-  photo.checking = true;
-  showCheck(input, "checking", "جاري فحص الصورة…");
   const timeout = setTimeout(() => photo.controller.abort(), captureTimeoutMs);
   try {
     const response = await fetch(`/capture-check/${kind}`, {
@@ -103,21 +184,19 @@ async function validatePhoto(input, photo) {
     if (photos.get(input.name) !== photo) return;
     if (!response.ok) {
       showCheck(input, "invalid", response.status === 503
-        ? "خدمة الفحص غير جاهزة حاليًا. جرّب تاني بعد شوية."
-        : "فحص الصورة فشل. حاول ترفعها تاني.");
+        ? "captureUnavailable" : "captureFailed");
       return;
     }
     const body = await response.json();
     if (photos.get(input.name) !== photo) return;
     photo.valid = body.valid === true;
     showCheck(input, photo.valid ? "valid" : "invalid", photo.valid
-      ? "الصورة مناسبة للمقارنة." : explain(body.reasons, kind) || "جرّب صورة أوضح.");
+      ? "validPhoto" : "captureReasons", body.reasons);
     showCaptureAudit(input, body.audit_id);
   } catch (error) {
     if (photos.get(input.name) !== photo) return;
     showCheck(input, "invalid", error.name === "AbortError"
-      ? "فحص الصورة استغرق وقتًا طويلًا. حاول ترفعها تاني."
-      : "الاتصال بخدمة الفحص فشل. حاول ترفع الصورة تاني.");
+      ? "captureTimedOut" : "captureNetworkError");
   } finally {
     clearTimeout(timeout);
     photo.checking = false;
@@ -125,7 +204,7 @@ async function validatePhoto(input, photo) {
   }
 }
 
-function selectPhoto(input, file) {
+async function selectPhoto(input, file) {
   const preview = document.getElementById(`${input.name}-preview`);
   const previous = photos.get(input.name);
   if (previous) {
@@ -133,21 +212,30 @@ function selectPhoto(input, file) {
     if (previous.url) URL.revokeObjectURL(previous.url);
   }
 
-  const supported = acceptedTypes.includes(file.type) && file.size > 0 && file.size <= maxImageBytes;
-  const url = supported ? URL.createObjectURL(file) : null;
-  const photo = { file, url, valid: false, checking: false, controller: new AbortController() };
+  const photo = { file, valid: false, checking: true, controller: new AbortController() };
   photos.set(input.name, photo);
-  if (url) preview.src = url;
-  else preview.removeAttribute("src");
-  preview.hidden = !url;
+  preview.removeAttribute("src");
+  preview.hidden = true;
   input.required = false;
+  currentResult = undefined;
   result.hidden = true;
-  status.textContent = "";
+  showStatus();
   showCaptureAudit(input, null);
-
-  if (supported) validatePhoto(input, photo);
-  else showCheck(input, "invalid", "اختار صورة JPEG أو PNG بحجم لحد 10 MiB.");
+  showCheck(input, "checking", "checkingPhoto");
   updateReadiness();
+
+  const { max_image_bytes: maxImageBytes } = await uiConfig;
+  if (photos.get(input.name) !== photo) return;
+  if (!acceptedTypes.includes(file.type) || !file.size || file.size > maxImageBytes) {
+    photo.checking = false;
+    showCheck(input, "invalid", "invalidPhoto", maxImageBytes / bytesPerMiB);
+    updateReadiness();
+    return;
+  }
+  photo.url = URL.createObjectURL(file);
+  preview.src = photo.url;
+  preview.hidden = false;
+  await validatePhoto(input, photo);
 }
 
 for (const input of inputs) {
@@ -162,23 +250,27 @@ const openCamera = cameraCapture(document.querySelector("#camera"), (field, file
   const input = form.elements.namedItem(field);
   input.value = "";
   selectPhoto(input, file);
-});
+}, getLanguage);
 
 for (const trigger of cameraButtons) {
   trigger.addEventListener("click", () => {
-    openCamera(trigger.dataset.camera, trigger.dataset.facing, trigger.dataset.heading);
+    openCamera(trigger.dataset.camera, trigger.dataset.facing, () => trigger.dataset.heading);
   });
 }
 
-function showResult(body) {
-  const [title, message] = Object.hasOwn(decisions, body.decision)
-    ? decisions[body.decision] : decisions.unable_to_verify;
-  const decision = Object.hasOwn(decisions, body.decision) ? body.decision : "unable_to_verify";
-  result.dataset.decision = decision;
+function renderResultText(body) {
+  const localizedDecisions = decisions[getLanguage()];
+  const [title, message] = localizedDecisions[result.dataset.decision];
   document.querySelector("#result-title").textContent = title;
-  document.querySelector("#result-message").textContent = body.reasons.includes("score_in_gray_zone")
-    ? "درجة التشابه غير كافية لاتخاذ قرار." : message;
+  const reason = body.reasons.includes("score_in_gray_zone") ? "grayZone"
+    : body.reasons.includes("invalid_similarity") ? "invalidSimilarity" : undefined;
+  document.querySelector("#result-message").textContent = reason ? localize(messages[reason]) : message;
+}
 
+function showResult(body) {
+  currentResult = body;
+  result.dataset.decision = Object.hasOwn(decisions.ar, body.decision) ? body.decision : "unable_to_verify";
+  renderResultText(body);
   const similarity = document.querySelector("#similarity");
   similarity.hidden = !Number.isFinite(body.similarity);
   document.querySelector("#similarity-value").textContent = similarity.hidden ? "" : body.similarity.toFixed(4);
@@ -197,8 +289,9 @@ form.addEventListener("submit", async (event) => {
   inputs.forEach((input) => data.set(input.name, photos.get(input.name).file));
 
   comparing = true;
+  currentResult = undefined;
   result.hidden = true;
-  status.textContent = "";
+  showStatus();
   updateReadiness();
   const controls = [...inputs, ...cameraButtons];
   controls.forEach((control) => { control.disabled = true; });
@@ -207,29 +300,21 @@ form.addEventListener("submit", async (event) => {
   try {
     const response = await fetch(form.action, { method: "POST", body: data, signal: controller.signal });
     if (!response.ok) {
-      const messages = {
-        400: "فيه صورة فاضية.",
-        413: "حجم الصور أكبر من الحد المسموح.",
-        415: "صيغة واحدة من الصور غير مدعومة.",
-        422: "اتأكد إنك رفعت الصورتين.",
-        503: "خدمة التحقق غير جاهزة حاليًا. جرّب تاني بعد شوية.",
-      };
-      status.textContent = messages[response.status] ?? "الطلب فشل. جرّب تاني.";
+      const { max_image_bytes: maxImageBytes } = await uiConfig;
+      showStatus(comparisonErrors[response.status] ?? "comparisonFailed", maxImageBytes / bytesPerMiB);
       return;
     }
     const body = await response.json();
-    for (const [index, kind] of ["id", "selfie"].entries()) {
-      const explanation = explain(body.reasons, kind);
-      if (explanation) {
-        photos.get(inputs[index].name).valid = false;
-        showCheck(inputs[index], "invalid", explanation);
+    for (const input of inputs) {
+      const prefix = `${photoKind(input)}_`;
+      if (body.reasons.some((reason) => reason.startsWith(prefix))) {
+        photos.get(input.name).valid = false;
+        showCheck(input, "invalid", "captureReasons", body.reasons);
       }
     }
     showResult(body);
   } catch (error) {
-    status.textContent = error.name === "AbortError"
-      ? "المقارنة استغرقت وقتًا طويلًا. اضغط على زر المقارنة للمحاولة تاني."
-      : "تعذّر الاتصال بخدمة التحقق. جرّب تاني.";
+    showStatus(error.name === "AbortError" ? "comparisonTimedOut" : "comparisonNetworkError");
   } finally {
     clearTimeout(timeout);
     comparing = false;
@@ -237,3 +322,11 @@ form.addEventListener("submit", async (event) => {
     controls.forEach((control) => { control.disabled = false; });
   }
 });
+
+window.addEventListener("idverify-languagechange", () => {
+  updateReadiness();
+  inputs.forEach(renderCheck);
+  renderStatus();
+  if (currentResult) renderResultText(currentResult);
+});
+updateReadiness();
