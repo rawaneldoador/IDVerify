@@ -7,7 +7,8 @@ Keep all four edges visible when taking a new photo. A tight card crop
 can also pass if the portrait and separated rows of printed details are
 clear. Both files must be single-frame JPEG or PNG
 images, at least 96 pixels on each side, at most 8192 pixels on any edge,
-and at most 24 megapixels. HTTP uploads also have a 10 MiB limit per file.
+and at most 24 megapixels. The per-file HTTP limit is 10 MiB locally and
+2 MiB on Vercel so the pair fits in one multipart request.
 
 The ID path looks for a card-shaped outline and rectifies its perspective.
 If the frame is already cropped, it checks card-like proportions, the
@@ -28,10 +29,11 @@ and security-feature verification need separate checks.
 
 ## Local review
 
-The API saves review records in `logs/` at the project root by default.
+The local API saves review records in `logs/` at the project root by default.
 Git ignores this directory. Set `IDVERIFY_AUDIT_DIR` before starting the
 server to use a different directory, or set it to an empty string to
-disable local audit logging.
+disable local audit logging. The Vercel deployment disables capture and
+comparison audit files. It processes the images within the request.
 
 ```bash
 python -m uvicorn app.main:app --host 127.0.0.1 --port 8011

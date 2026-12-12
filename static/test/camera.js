@@ -1,19 +1,56 @@
 const MAX_CAPTURE_EDGE = 1920;
 const PREVIEW_TIMEOUT_MS = 10_000;
-const OPENING = "جاري فتح الكاميرا…";
-const RETRY = "اقفل النافذة وجرّب تاني، أو ارفع صورة من جهازك.";
-const INTERRUPTED = `الكاميرا توقّفت. ${RETRY}`;
+const cameraMessages = {
+  ar: {
+    opening: "جاري فتح الكاميرا…",
+    restoring: "جاري استعادة الكاميرا…",
+    saving: "جاري حفظ الصورة…",
+    interrupted: "الكاميرا توقّفت. اقفل النافذة وجرّب تاني، أو ارفع صورة من جهازك.",
+    captureFailed: "حفظ الصورة فشل. جرّب تلتقطها تاني، أو اقفل النافذة وارفع صورة من جهازك.",
+    insecure: "الكاميرا محتاجة HTTPS أو localhost. اقفل النافذة وارفع صورة من جهازك.",
+    unsupported: "الكاميرا مش متاحة في المتصفح ده. اقفل النافذة وارفع صورة من جهازك.",
+    denied: "اسمح للمتصفح بالوصول للكاميرا، أو اقفل النافذة وارفع صورة من جهازك.",
+    unavailable: "الكاميرا مش متاحة. اقفل النافذة وجرّب تاني، أو ارفع صورة من جهازك.",
+  },
+  en: {
+    opening: "Opening the camera…",
+    restoring: "Reconnecting to the camera…",
+    saving: "Saving the photo…",
+    interrupted: "The camera stopped. Close this window and try again, or upload a photo from your device.",
+    captureFailed: "Couldn’t save the photo. Try taking it again, or close this window and upload a photo.",
+    insecure: "Camera access requires HTTPS or localhost. Close this window to upload a photo from your device.",
+    unsupported: "Camera access is unavailable in this browser. Close this window to upload a photo from your device.",
+    denied: "Allow camera access in your browser, or close this window and upload a photo from your device.",
+    unavailable: "The camera is unavailable. Close this window and try again, or upload a photo from your device.",
+  },
+};
 
 function stopStream(stream) {
   stream.getTracks().forEach((track) => track.stop());
 }
 
-export function cameraCapture(dialog, onCapture) {
+export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
   const video = dialog.querySelector("video");
   const title = dialog.querySelector("h2");
   const status = dialog.querySelector("#camera-status");
   const captureButton = dialog.querySelector("#take-photo");
   let active;
+  let heading;
+  let statusKey;
+
+  function renderStatus() {
+    const message = cameraMessages[getLanguage()]?.[statusKey] ?? "";
+    if (status.textContent !== message) status.textContent = message;
+  }
+
+  function showStatus(key) {
+    statusKey = key;
+    renderStatus();
+  }
+
+  function renderHeading() {
+    title.textContent = typeof heading === "function" ? heading() : heading;
+  }
 
   function stopCamera() {
     const request = active;
@@ -29,9 +66,9 @@ export function cameraCapture(dialog, onCapture) {
     return active === request && dialog.open && !document.hidden;
   }
 
-  function failCamera(message) {
+  function failCamera(key) {
     stopCamera();
-    status.textContent = message;
+    showStatus(key);
   }
 
   function hasLiveFrame(request) {
@@ -44,7 +81,7 @@ export function cameraCapture(dialog, onCapture) {
   function syncPreview(request) {
     if (!request || !isCurrent(request) || !request.stream) return;
     if (video.error || video.ended || request.track.readyState === "ended") {
-      failCamera(INTERRUPTED);
+      failCamera("interrupted");
       return;
     }
     const ready = hasLiveFrame(request);
@@ -53,8 +90,7 @@ export function cameraCapture(dialog, onCapture) {
       clearTimeout(request.previewTimer);
       request.previewTimer = undefined;
       request.wasReady = true;
-      status.textContent = request.encoding
-        ? "جاري حفظ الصورة…" : request.captureError || "";
+      showStatus(request.encoding ? "saving" : request.captureError);
       return;
     }
 
@@ -62,10 +98,10 @@ export function cameraCapture(dialog, onCapture) {
       request.previewTimer = setTimeout(() => {
         if (!isCurrent(request)) return;
         if (hasLiveFrame(request)) syncPreview(request);
-        else failCamera(INTERRUPTED);
+        else failCamera("interrupted");
       }, PREVIEW_TIMEOUT_MS);
     }
-    status.textContent = request.wasReady ? "جاري استعادة الكاميرا…" : OPENING;
+    showStatus(request.wasReady ? "restoring" : "opening");
   }
 
   for (const event of ["loadeddata", "canplay", "resize", "pause", "emptied", "ended", "error"]) {
@@ -82,7 +118,12 @@ export function cameraCapture(dialog, onCapture) {
     if (!dialog.open) stopCamera();
   });
   document.addEventListener("visibilitychange", () => {
-    if (document.hidden && active) failCamera(INTERRUPTED);
+    if (document.hidden && active) failCamera("interrupted");
+  });
+  window.addEventListener("idverify-languagechange", () => {
+    if (!dialog.open) return;
+    renderHeading();
+    renderStatus();
   });
   window.addEventListener("pagehide", () => {
     stopCamera();
@@ -98,12 +139,12 @@ export function cameraCapture(dialog, onCapture) {
     }
 
     request.encoding = true;
-    request.captureError = "";
+    request.captureError = undefined;
     syncPreview(request);
 
     function captureFailed() {
       request.encoding = false;
-      request.captureError = "حفظ الصورة فشل. جرّب تلتقطها تاني، أو اقفل النافذة وارفع صورة من جهازك.";
+      request.captureError = "captureFailed";
       syncPreview(request);
     }
 
@@ -141,20 +182,21 @@ export function cameraCapture(dialog, onCapture) {
     }
   });
 
-  return async function openCamera(field, facingMode, heading) {
+  return async function openCamera(field, facingMode, nextHeading) {
     if (dialog.open || document.hidden) return;
     stopCamera();
-    title.textContent = heading;
+    heading = nextHeading;
+    renderHeading();
     dialog.dataset.facing = facingMode;
-    status.textContent = OPENING;
+    showStatus("opening");
     dialog.showModal();
 
     if (window.isSecureContext === false) {
-      status.textContent = "الكاميرا محتاجة HTTPS أو localhost. اقفل النافذة وارفع صورة من جهازك.";
+      showStatus("insecure");
       return;
     }
     if (!navigator.mediaDevices?.getUserMedia) {
-      status.textContent = "الكاميرا مش متاحة في المتصفح ده. اقفل النافذة وارفع صورة من جهازك.";
+      showStatus("unsupported");
       return;
     }
 
@@ -172,7 +214,7 @@ export function cameraCapture(dialog, onCapture) {
       request.stream = stream;
       [request.track] = stream.getVideoTracks();
       if (!request.track || request.track.readyState !== "live") {
-        failCamera(INTERRUPTED);
+        failCamera("interrupted");
         return;
       }
 
@@ -187,9 +229,7 @@ export function cameraCapture(dialog, onCapture) {
       syncPreview(request);
     } catch (error) {
       if (!isCurrent(request)) return;
-      failCamera(error?.name === "NotAllowedError" && !request.stream
-        ? "اسمح للمتصفح بالوصول للكاميرا، أو اقفل النافذة وارفع صورة من جهازك."
-        : `الكاميرا مش متاحة. ${RETRY}`);
+      failCamera(error?.name === "NotAllowedError" && !request.stream ? "denied" : "unavailable");
     }
   };
 }

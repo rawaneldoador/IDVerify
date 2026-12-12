@@ -1,8 +1,8 @@
 from fastapi import HTTPException, UploadFile, status
 
+from app.settings import MIB, max_image_bytes
 
-MAX_IMAGE_BYTES = 10 * 1024 * 1024
-MAX_REQUEST_BYTES = 2 * MAX_IMAGE_BYTES + 64 * 1024
+
 IMAGE_TYPES = {"image/jpeg", "image/png"}
 
 
@@ -13,11 +13,12 @@ def read_image(upload: UploadFile, field: str) -> bytes:
             detail=f"{field} must be a JPEG or PNG image",
         )
 
-    image = upload.file.read(MAX_IMAGE_BYTES + 1)
-    if len(image) > MAX_IMAGE_BYTES:
+    limit = max_image_bytes()
+    image = upload.file.read(limit + 1)
+    if len(image) > limit:
         raise HTTPException(
             status_code=status.HTTP_413_CONTENT_TOO_LARGE,
-            detail=f"{field} exceeds 10 MiB",
+            detail=f"{field} exceeds {limit // MIB} MiB",
         )
     if not image:
         raise HTTPException(

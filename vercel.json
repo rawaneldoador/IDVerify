@@ -1,0 +1,12 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "fluid": true,
+  "framework": "fastapi",
+  "buildCommand": "python scripts/prepare_vercel_models.py",
+  "functions": {
+    "app/main.py": {
+      "includeFiles": "{static/test/**,weights/*.onnx,weights/vercel-runtime}",
+      "excludeFiles": "{logs/**,evaluation/**,docs/**,tests/**,scripts/**,weights/download_weights.py}"
+    }
+  }
+}
