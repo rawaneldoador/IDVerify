@@ -3,10 +3,8 @@ const PREVIEW_TIMEOUT_MS = 10_000;
 const cameraMessages = {
   ar: {
     opening: "جاري فتح الكاميرا…",
-    switching: "جاري تبديل الكاميرا…",
     restoring: "جاري استعادة الكاميرا…",
     saving: "جاري حفظ الصورة…",
-    switchUnavailable: "تعذّر تبديل الكاميرا. تقدر تكمّل التصوير بالكاميرا المتاحة.",
     interrupted: "الكاميرا توقّفت. اقفل النافذة وجرّب تاني، أو ارفع صورة من جهازك.",
     captureFailed: "حفظ الصورة فشل. جرّب تلتقطها تاني، أو اقفل النافذة وارفع صورة من جهازك.",
     insecure: "الكاميرا محتاجة HTTPS أو localhost. اقفل النافذة وارفع صورة من جهازك.",
@@ -16,10 +14,8 @@ const cameraMessages = {
   },
   en: {
     opening: "Opening the camera…",
-    switching: "Switching cameras…",
     restoring: "Reconnecting to the camera…",
     saving: "Saving the photo…",
-    switchUnavailable: "Couldn’t switch cameras. You can still take a photo with the available camera.",
     interrupted: "The camera stopped. Close this window and try again, or upload a photo from your device.",
     captureFailed: "Couldn’t save the photo. Try taking it again, or close this window and upload a photo.",
     insecure: "Camera access requires HTTPS or localhost. Close this window to upload a photo from your device.",
@@ -38,7 +34,6 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
   const title = dialog.querySelector("h2");
   const status = dialog.querySelector("#camera-status");
   const captureButton = dialog.querySelector("#take-photo");
-  const switchButton = dialog.querySelector("#switch-camera");
   let active;
   let heading;
   let statusKey;
@@ -64,9 +59,7 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
     request?.listeners.abort();
     if (request?.stream) stopStream(request.stream);
     video.srcObject = null;
-    delete dialog.dataset.facing;
     captureButton.disabled = true;
-    switchButton.disabled = true;
   }
 
   function isCurrent(request) {
@@ -76,16 +69,6 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
   function failCamera(key) {
     stopCamera();
     showStatus(key);
-  }
-
-  function handleCameraError(request, key) {
-    if (!isCurrent(request)) return;
-    if (request.switchFrom) {
-      const { facingMode, deviceId } = request.switchFrom;
-      void startCamera(request.field, facingMode, { restoreDevice: deviceId, restoring: true });
-    } else {
-      failCamera(key);
-    }
   }
 
   function hasLiveFrame(request) {
@@ -98,18 +81,16 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
   function syncPreview(request) {
     if (!request || !isCurrent(request) || !request.stream) return;
     if (video.error || video.ended || request.track.readyState === "ended") {
-      handleCameraError(request, "interrupted");
+      failCamera("interrupted");
       return;
     }
     const ready = hasLiveFrame(request);
     captureButton.disabled = !ready || request.encoding;
-    switchButton.disabled = captureButton.disabled || !request.canSwitch;
     if (ready) {
       clearTimeout(request.previewTimer);
       request.previewTimer = undefined;
       request.wasReady = true;
-      request.switchFrom = undefined;
-      showStatus(request.encoding ? "saving" : request.captureError || request.notice);
+      showStatus(request.encoding ? "saving" : request.captureError);
       return;
     }
 
@@ -117,10 +98,10 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
       request.previewTimer = setTimeout(() => {
         if (!isCurrent(request)) return;
         if (hasLiveFrame(request)) syncPreview(request);
-        else handleCameraError(request, "interrupted");
+        else failCamera("interrupted");
       }, PREVIEW_TIMEOUT_MS);
     }
-    showStatus(request.wasReady ? "restoring" : request.openingStatus);
+    showStatus(request.wasReady ? "restoring" : "opening");
   }
 
   for (const event of ["loadeddata", "canplay", "resize", "pause", "emptied", "ended", "error"]) {
@@ -147,14 +128,6 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
   window.addEventListener("pagehide", () => {
     stopCamera();
     if (dialog.open) dialog.close();
-  });
-
-  switchButton.addEventListener("click", () => {
-    const request = active;
-    if (!request || !isCurrent(request) || switchButton.disabled || !hasLiveFrame(request)) return;
-    const facingMode = request.facingMode === "user" ? "environment" : "user";
-    const switchFrom = { facingMode: request.facingMode, deviceId: request.deviceId };
-    void startCamera(request.field, facingMode, { switchFrom });
   });
 
   captureButton.addEventListener("click", () => {
@@ -209,70 +182,12 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
     }
   });
 
-  async function startCamera(field, facingMode, { switchFrom, restoreDevice, restoring } = {}) {
-    stopCamera();
-    const openingStatus = switchFrom ? "switching" : restoring ? "restoring" : "opening";
-    const request = {
-      field, switchFrom, openingStatus, encoding: false,
-      notice: restoring ? "switchUnavailable" : undefined,
-      listeners: new AbortController(),
-    };
-    active = request;
-    showStatus(openingStatus);
-
-    try {
-      const mediaDevices = navigator.mediaDevices;
-      const supported = mediaDevices.getSupportedConstraints?.();
-      request.canSwitch = !supported || supported.facingMode === true;
-      const constraints = {
-        facingMode: switchFrom ? { exact: facingMode } : { ideal: facingMode },
-        width: { ideal: 1920 },
-        height: { ideal: 1080 },
-      };
-      if (restoreDevice) constraints.deviceId = { ideal: restoreDevice };
-      const stream = await mediaDevices.getUserMedia({ audio: false, video: constraints });
-      if (!isCurrent(request)) {
-        stopStream(stream);
-        return;
-      }
-      request.stream = stream;
-      [request.track] = stream.getVideoTracks();
-      if (!request.track || request.track.readyState !== "live") {
-        handleCameraError(request, "interrupted");
-        return;
-      }
-
-      const settings = request.track.getSettings?.() ?? {};
-      if (switchFrom && (settings.facingMode
-        ? settings.facingMode !== facingMode
-        : settings.deviceId && settings.deviceId === switchFrom.deviceId)) {
-        handleCameraError(request, "unavailable");
-        return;
-      }
-      request.facingMode = settings.facingMode || facingMode;
-      request.deviceId = settings.deviceId;
-      dialog.dataset.facing = request.facingMode;
-
-      const options = { signal: request.listeners.signal };
-      for (const event of ["ended", "mute", "unmute"]) {
-        request.track.addEventListener(event, () => syncPreview(request), options);
-      }
-      video.srcObject = stream;
-      syncPreview(request);
-      await video.play();
-      request.started = true;
-      syncPreview(request);
-    } catch (error) {
-      handleCameraError(request, error?.name === "NotAllowedError" && !request.stream ? "denied" : "unavailable");
-    }
-  }
-
   return async function openCamera(field, facingMode, nextHeading) {
     if (dialog.open || document.hidden) return;
     stopCamera();
     heading = nextHeading;
     renderHeading();
-    dialog.dataset.field = field;
+    dialog.dataset.facing = facingMode;
     showStatus("opening");
     dialog.showModal();
 
@@ -285,6 +200,36 @@ export function cameraCapture(dialog, onCapture, getLanguage = () => "ar") {
       return;
     }
 
-    await startCamera(field, facingMode);
+    const request = { field, encoding: false, listeners: new AbortController() };
+    active = request;
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        audio: false,
+        video: { facingMode: { ideal: facingMode }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+      });
+      if (!isCurrent(request)) {
+        stopStream(stream);
+        return;
+      }
+      request.stream = stream;
+      [request.track] = stream.getVideoTracks();
+      if (!request.track || request.track.readyState !== "live") {
+        failCamera("interrupted");
+        return;
+      }
+
+      const options = { signal: request.listeners.signal };
+      for (const event of ["ended", "mute", "unmute"]) {
+        request.track.addEventListener(event, () => syncPreview(request), options);
+      }
+      video.srcObject = stream;
+      syncPreview(request);
+      await video.play();
+      request.started = true;
+      syncPreview(request);
+    } catch (error) {
+      if (!isCurrent(request)) return;
+      failCamera(error?.name === "NotAllowedError" && !request.stream ? "denied" : "unavailable");
+    }
   };
 }

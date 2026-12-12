@@ -33,7 +33,6 @@ const english = {
   selfieReference: "Selfie",
   closeCamera: "Close camera",
   takePhoto: "Take photo",
-  switchCamera: "Switch front / back camera",
   cancel: "Cancel",
 };
 
